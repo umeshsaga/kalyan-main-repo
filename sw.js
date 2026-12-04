@@ -1,7 +1,7 @@
 /* Kalyan Enterprises PWA Service Worker
    Version: update this string when you deploy a new version of the app.
    Users will get an update prompt when a new SW is available. */
-const CACHE_NAME = 'kalyan-v1-20261204';
+const CACHE_NAME = 'kalyan-v1-20261204b';
 const ASSETS = [
   './',
   './index.html',
