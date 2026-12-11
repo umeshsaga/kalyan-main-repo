@@ -1,73 +1,20 @@
-/* Kalyan Enterprises PWA Service Worker
-   Version: update this string when you deploy a new version of the app.
-   Users will get an update prompt when a new SW is available. */
-const CACHE_NAME = 'kalyan-v1-20261204b';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
-];
-
-// Install: pre-cache app shell
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
-      .then(() => self.skipWaiting())
-  );
+/* KE_x5f_VER68 service worker */
+const CACHE='ke-ver68-v1';
+const SHELL=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png'];
+self.addEventListener('install',e=>{
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));
 });
-
-// Activate: clean old caches and take control immediately
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
-      )
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));
 });
-
-// Fetch: network-first for HTML (so updates appear quickly), cache-first for icons
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-
-  // Only handle same-origin
-  if (url.origin !== self.location.origin) return;
-
-  // For navigation / HTML — try network first, fall back to cache
-  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/' || url.pathname.endsWith('/')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          return res;
-        })
-        .catch(() => caches.match(event.request).then((r) => r || caches.match('./index.html')))
-    );
+self.addEventListener('fetch',e=>{
+  const r=e.request, u=new URL(r.url);
+  /* Supabase / Google / koi bhi dusri site: hamesha network, cache nahi (data fresh rahe) */
+  if(r.method!=='GET' || u.origin!==self.location.origin) return;
+  /* Page: pehle network, offline ho to cache */
+  if(r.mode==='navigate'){
+    e.respondWith(fetch(r).then(res=>{const c=res.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return res;}).catch(()=>caches.match('./index.html')));
     return;
   }
-
-  // Other assets (icons, manifest): cache first
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return res;
-      });
-    })
-  );
-});
-
-// Allow the page to tell the SW to skip waiting (for "Update now" button)
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
+  e.respondWith(caches.match(r).then(h=>h||fetch(r).then(res=>{const c=res.clone();caches.open(CACHE).then(x=>x.put(r,c));return res;})));
 });
