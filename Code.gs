@@ -42,7 +42,8 @@ var SCHEMA = {
     "cols": [
       ["id","n"],["name","t"],["mobile","t"],["addr","t"],["address","t"],
       ["address1","t"],["address2","t"],["landmark","t"],["location","t"],
-      ["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"],["cust_type","t"]
+      ["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"],["cust_type","t"],
+      ["pincode","t"],["city","t"],["area","t"],["village","t"]
     ]
   },
   "products": {
@@ -84,7 +85,8 @@ var SCHEMA = {
     "cols": [
       ["id","n"],["shop_name","t"],["mobile","t"],["address1","t"],["address2","t"],
       ["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],
-      ["salesman","t"],["created_at","t"],["cust_type","t"]
+      ["salesman","t"],["created_at","t"],["cust_type","t"],
+      ["pincode","t"],["city","t"],["area","t"],["village","t"]
     ]
   },
   "stock": {
