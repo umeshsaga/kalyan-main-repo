@@ -1,5 +1,5 @@
-/* KE_x5f_VER68 service worker */
-const CACHE='ke-ver68-v1';
+/* KE_x5f_VER69 service worker */
+const CACHE='ke-ver69-v1';
 const SHELL=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));

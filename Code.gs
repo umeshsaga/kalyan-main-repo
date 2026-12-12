@@ -1,0 +1,138 @@
+/**
+ * KALYAN ENTERPRISES - Google Sheet <-> Supabase (VER69)
+ * Har tab ka naam aur har column ka naam DATABASE ke table/column jaisa hi hai.
+ *
+ * SETUP (ek baar):
+ * 1. Google Sheet me Extensions > Apps Script. Purana saara code hata ke ye poora code paste karo. Save.
+ * 2. Upar function list me "setup" chuno > Run (pehli baar Allow karo). 11 tabs apne aap ban jayenge,
+ *    purane tabs ka naam "old_..." ho jayega (data delete nahi hota).
+ * 3. Deploy > Manage deployments > pencil (Edit) > Version: New version > Execute as: Me,
+ *    Who has access: Anyone > Deploy. (Purana URL wahi rahega - app me kuch badalna nahi.)
+ */
+var SCHEMA = {"orders":{"key":["order_no"],"cols":[["id","n"],["order_no","t"],["dt","t"],["order_date","t"],["order_time","t"],["shop","t"],["mobile","t"],["items","t"],["total","n"],["units","n"],["salesman","t"],["paid","b"],["paid_amt","n"],["stage","t"],["status","t"],["delivery_status","t"],["cancel_return_reason","t"],["driver","t"],["helper","t"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["created_at","t"],["balance","n"],["pay_type","t"],["updated_at","t"]]},"order_items":{"key":["order_no","line_no"],"cols":[["id","n"],["order_no","t"],["line_no","n"],["product","t"],["unit_label","t"],["cases","n"],["case_qty","n"],["loose_units","n"],["total_units","n"],["rate","n"],["catalog_rate","n"],["scheme","t"],["amount","n"],["created_at","t"]]},"customers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["addr","t"],["address","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"]]},"products":{"key":["name"],"cols":[["id","n"],["name","t"],["cat","t"],["brand","t"],["mrp","n"],["rate","n"],["case_qty","n"],["unit_label","t"],["hsn","t"],["barcode","t"],["gst_rate","n"],["pack_size","t"],["created_at","t"],["scheme","t"],["photo_url","t"],["active","b"]]},"payments":{"key":["pay_id"],"cols":[["id","n"],["order_no","t"],["shop","t"],["mobile","t"],["salesman","t"],["amount","n"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["cheque_no","t"],["cheque_bank","t"],["cheque_date","t"],["upi_txn_id","t"],["pay_date","t"],["pay_time","t"],["created_at","t"],["pay_id","t"]]},"salesman_travel":{"key":["id"],"cols":[["id","t"],["travel_date","t"],["salesman","t"],["salesman_id","t"],["start_time","t"],["start_lat","n"],["start_lng","n"],["start_km","n"],["end_time","t"],["end_lat","n"],["end_lng","n"],["end_km","n"],["distance_km","n"],["duration_min","n"],["note","t"],["status","t"],["created_at","t"],["updated_at","t"]]},"login":{"key":["role","name","login_time"],"cols":[["id","n"],["role","t"],["name","t"],["mobile","t"],["login_time","t"],["logout_time","t"],["duration_minutes","n"],["created_at","t"]]},"shops":{"key":["mobile"],"cols":[["id","n"],["shop_name","t"],["mobile","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["salesman","t"],["created_at","t"]]},"stock":{"key":["name"],"cols":[["id","n"],["name","t"],["qty","n"],["created_at","t"]]},"suppliers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["items","t"],["created_at","t"]]},"ke_pay_requests":{"key":["id"],"cols":[["id","n"],["mobile","t"],["shop","t"],["amount","n"],["upi_txn_id","t"],["status","t"],["created_at","t"],["decided_at","t"],["decided_by","t"],["alloc","t"]]}};
+var OLD_TABS = {orders:'Orders', order_items:'OrderItems', customers:'Customers', products:'Products', payments:'Payments', salesman_travel:'SalesmanTravel', login:'LoginHistory'};
+
+function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function doGet(e){
+  var p = (e && e.parameter) || {};
+  try{
+    if(p.action === 'setup'){ setup(); return json_({ok:true, action:'setup'}); }
+    if(p.action === 'counts'){ return json_({ok:true, counts:counts_()}); }
+    if(p.action === 'keys' && SCHEMA[p.table]){ return json_({ok:true, table:p.table, keys:keys_(p.table)}); }
+    return json_({ok:true, app:'kalyan-ver69', tables:Object.keys(SCHEMA)});
+  }catch(err){ return json_({ok:false, error:String(err)}); }
+}
+
+function doPost(e){
+  var lock = LockService.getScriptLock();
+  try{
+    lock.waitLock(25000);
+    var body = JSON.parse(e.postData.contents);
+    var table = body.table, rows = body.rows || [];
+    if(!SCHEMA[table]) return json_({ok:false, error:'unknown table '+table});
+    var n = upsert_(table, rows);
+    return json_({ok:true, table:table, written:n});
+  }catch(err){
+    return json_({ok:false, error:String(err)});
+  }finally{
+    try{ lock.releaseLock(); }catch(x){}
+  }
+}
+
+/* ---------- setup: 11 tabs, header = database ke column ---------- */
+function setup(){
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(SCHEMA).forEach(function(t){
+    var old = OLD_TABS[t], cur = ss.getSheetByName(t);
+    if(!cur){
+      var o = old && ss.getSheetByName(old);
+      if(o && !ss.getSheetByName('old_'+old)) o.setName('old_'+old);   /* purana data safe rahega */
+    }
+    sheet_(t);
+  });
+}
+
+function sheet_(t){
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(t), cols = SCHEMA[t].cols;
+  if(!sh) sh = ss.insertSheet(t);
+  var names = cols.map(function(c){ return c[0]; });
+  if(sh.getMaxColumns() < names.length) sh.insertColumnsAfter(sh.getMaxColumns(), names.length - sh.getMaxColumns());
+  var cur = sh.getRange(1,1,1,names.length).getValues()[0];
+  var same = names.every(function(n,i){ return cur[i] === n; });
+  if(!same){
+    cols.forEach(function(c,i){ if(c[1]==='t') sh.getRange(1,i+1,sh.getMaxRows(),1).setNumberFormat('@'); });   /* mobile/order no jaisa likha waisa hi rahe */
+    sh.getRange(1,1,1,names.length).setValues([names]).setFontWeight('bold').setBackground('#1A8A3A').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/* ---------- upsert: key mile to wahi row update, nahi to nayi row ---------- */
+function keyOf_(t, obj){ return SCHEMA[t].key.map(function(k){ return String(obj[k]==null?'':obj[k]).trim(); }).join('|'); }
+
+function conv_(type, v){
+  if(v === undefined) return undefined;
+  if(v === null) return '';
+  if(type === 'n'){ if(v === '') return ''; var x = Number(v); return isNaN(x) ? '' : x; }
+  if(type === 'b'){ return (v === true || v === 1 || v === '1' || String(v).toLowerCase() === 'true' || String(v).toLowerCase() === 'paid'); }
+  return String(v);
+}
+
+function upsert_(t, rows){
+  var sh = sheet_(t), cols = SCHEMA[t].cols, W = cols.length;
+  var last = sh.getLastRow();
+  var data = last > 1 ? sh.getRange(2,1,last-1,W).getValues() : [];
+  var idx = {};
+  var kc = SCHEMA[t].key.map(function(k){ return cols.map(function(c){return c[0];}).indexOf(k); });
+  data.forEach(function(r,i){ idx[kc.map(function(c){ return String(r[c]==null?'':r[c]).trim(); }).join('|')] = i; });
+  var appendRows = [], touched = 0;
+  rows.forEach(function(obj){
+    if(t === 'login' && !obj.login_time && obj.logout_time){ closeLogin_(data, cols, obj); touched++; return; }   /* logout: sabse nayi khuli login row band karo */
+    var k = keyOf_(t, obj);
+    if(!k.replace(/\|/g,'')) return;
+    if(t==='login' && !obj.created_at) obj.created_at = new Date().toISOString();
+    if(k in idx){
+      var row = data[idx[k]];
+      cols.forEach(function(c,i){ var v = conv_(c[1], obj[c[0]]); if(v !== undefined) row[i] = v; });
+      touched++;
+    }else{
+      var nr = cols.map(function(c){ var v = conv_(c[1], obj[c[0]]); return v === undefined ? '' : v; });
+      idx[k] = data.length + appendRows.length;
+      appendRows.push(nr);
+      touched++;
+    }
+  });
+  if(data.length) sh.getRange(2,1,data.length,W).setValues(data);
+  if(appendRows.length) sh.getRange(data.length+2,1,appendRows.length,W).setValues(appendRows);
+  return touched;
+}
+
+function closeLogin_(data, cols, obj){
+  var names = cols.map(function(c){return c[0];}), iL = names.indexOf('login_time'), iO = names.indexOf('logout_time'), iD = names.indexOf('duration_minutes');
+  var iR = names.indexOf('role'), iN = names.indexOf('name');
+  for(var i = data.length-1; i >= 0; i--){
+    var r = data[i];
+    if(r[iO] !== '' ) continue;
+    if(obj.role && String(r[iR]) !== String(obj.role)) continue;
+    if(obj.name && String(r[iN]) !== String(obj.name)) continue;
+    r[iO] = String(obj.logout_time);
+    var a = new Date(r[iL]), b = new Date(obj.logout_time);
+    r[iD] = (isNaN(a) || isNaN(b)) ? '' : Math.max(0, Math.round((b - a)/60000));
+    return;
+  }
+}
+
+/* ---------- check ke liye ---------- */
+function counts_(){
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), out = {};
+  Object.keys(SCHEMA).forEach(function(t){ var sh = ss.getSheetByName(t); out[t] = sh ? Math.max(0, sh.getLastRow()-1) : -1; });
+  return out;
+}
+function keys_(t){
+  var sh = sheet_(t), cols = SCHEMA[t].cols, last = sh.getLastRow();
+  if(last < 2) return [];
+  var data = sh.getRange(2,1,last-1,cols.length).getValues();
+  var kc = SCHEMA[t].key.map(function(k){ return cols.map(function(c){return c[0];}).indexOf(k); });
+  return data.map(function(r){ return kc.map(function(c){ return String(r[c]==null?'':r[c]).trim(); }).join('|'); });
+}

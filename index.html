@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER69_STRUCTURED: Structured lines in Local + Supabase + Sheet + Backup for quick retrieve/restore -->
+<!-- KE_x5f_VER66_SUPABASE_CONNECTED: Order items - ek order ke har product ki alag row (Supabase order_items) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1A8A3A">
-<!-- KE_x5f_VER69_STRUCTURED: installable app + structured OrderItems to Sheet + clean backup -->
+<!-- KE_x5f_VER69_PWA: installable app (manifest + service worker + icons) -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -297,6 +297,7 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <button class="sheetBtn" onclick="toggleAdminMenu(event)" style="width:100%">☰ MENU ▾</button>
 <div class="dropMenu" id="adminMenuPanel">
 <button class="dropItem" onclick="closeAdminMenu();openMenuPage('new')" style="background:#E8F5E9;font-weight:900">✨ NEW</button>
+<button class="dropItem" onclick="closeAdminMenu();KE69.openPage()" style="background:#E3F2FD;font-weight:900">🔁 DB ⇄ SHEET SYNC</button>
 <button class="dropItem" onclick="toggleSettingSubmenu(event)">⚙️ SETTING ▾</button>
 <div id="settingSubmenu" style="display:none;background:#F2F4F2;border-radius:10px;padding:6px;margin:4px 0">
 <button class="dropItem" style="background:#1A8A3A;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openSheet()">📋 SHEET CONNECT</button>
@@ -1253,44 +1254,13 @@ function cancelModifyOrder(){
   renderHistory();
 }
 function saveOrderToSheet(shop,mobile,items,tot,units,orderNo,salesman,payType,paidAmt,payMeta){
-  var _totNum=parseFloat(tot)||0; var _pt=(typeof payType!=='undefined'&&payType)?payType:'full'; var _paid=(_pt==='part')?(parseFloat(paidAmt)||0):(_pt==='udhar'?0:_totNum); if(_paid<0)_paid=0; if(_paid>_totNum)_paid=_totNum; var _pm=payMeta||{};
-  var o={dt:new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),shop:shop,mobile:mobile,items:items,total:tot,units:units,stage:'order',orderNo:orderNo||'',lines:((typeof KE!=='undefined'&&KE._lines4&&KE._lines4.orderNo===(orderNo||''))?KE._lines4.lines:null),salesman:salesman||'',paid:(_paid>=_totNum)?1:0,paidAmt:_paid,payType:_pt,balance:Math.max(0,_totNum-_paid),payMode:_pm.mode||'Cash',receivedBy:_pm.receivedBy||'',receiptNo:_pm.receiptNo||'',payments:(_paid>0?[{amt:_paid,mode:_pm.mode||'Cash',receivedBy:_pm.receivedBy||'',receiptNo:_pm.receiptNo||'',dt:new Date().toLocaleString('en-IN')}]:[])};
-  /* VER69: Always keep structured lines – never drop them */
-  if((!o.lines||!o.lines.length) && o.items && typeof keParseItemsText==='function'){
-    try{ o.lines=keParseItemsText(o.items); }catch(e){}
-  }
+  var _totNum=parseFloat(tot)||0; var _pt=(typeof payType!=='undefined'&&payType)?payType:'full'; var _paid=(_pt==='part')?(parseFloat(paidAmt)||0):(_pt==='udhar'?0:_totNum); if(_paid<0)_paid=0; if(_paid>_totNum)_paid=_totNum; var _pm=payMeta||{}; var o={dt:new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),shop:shop,mobile:mobile,items:items,total:tot,units:units,stage:'order',orderNo:orderNo||'',lines:((typeof KE!=='undefined'&&KE._lines4&&KE._lines4.orderNo===(orderNo||''))?KE._lines4.lines:null),salesman:salesman||'',paid:(_paid>=_totNum)?1:0,paidAmt:_paid,payType:_pt,balance:Math.max(0,_totNum-_paid),payMode:_pm.mode||'Cash',receivedBy:_pm.receivedBy||'',receiptNo:_pm.receiptNo||'',payments:(_paid>0?[{amt:_paid,mode:_pm.mode||'Cash',receivedBy:_pm.receivedBy||'',receiptNo:_pm.receiptNo||'',dt:new Date().toLocaleString('en-IN')}]:[])};
   var arr=getOrders(); var _ex=-1; for(var _ei=0;_ei<arr.length;_ei++){ if(o.orderNo && arr[_ei].orderNo===o.orderNo){ _ex=_ei; break; } } if(_ex>=0) arr[_ex]=o; else arr.unshift(o); /* MODIFY: wahi orderNo dobara aaye to replace, duplicate nahi */ safeCall(function(){ localStorage.setItem(SHEET_KEY,JSON.stringify(arr)) });
   safeCall(function(){ pushOrderToSb(o); });
   // Google Sheet me bhejo agar URL saved hai
   var url=''; try{url=localStorage.getItem(GS_KEY)||DEFAULT_GS_URL}catch(e){url=DEFAULT_GS_URL;}
-  /* VER69: 7-tab schema – structured Orders header + OrderItems rows + Payments */
-  try{
-    if(typeof gsPost==='function'){
-      var header={
-        orderNo:o.orderNo, dt:o.dt, shop:o.shop, mobile:o.mobile,
-        total:o.total, units:o.units, salesman:o.salesman||'',
-        paid:o.paid?1:0, paidAmt:o.paidAmt||0, payType:o.payType||'full',
-        balance:o.balance||0, stage:o.stage||'order',
-        payMode:o.payMode||'', receivedBy:o.receivedBy||'', receiptNo:o.receiptNo||'',
-        items:o.items||''
-      };
-      gsPost('orders',[header]);
-      var itemRows=[];
-      if(o.lines&&o.lines.length && typeof toSheetItemRows==='function'){
-        itemRows=toSheetItemRows(o.orderNo,o.lines);
-      }else if(o.items && typeof keParseItemsText==='function' && typeof toSheetItemRows==='function'){
-        try{ itemRows=toSheetItemRows(o.orderNo, keParseItemsText(o.items)); }catch(e){}
-      }
-      if(itemRows.length) gsPost('orderitems', itemRows);
-      if(o.paidAmt>0){
-        gsPost('payments',[{
-          orderNo:o.orderNo, shop:o.shop, mobile:o.mobile, salesman:o.salesman||'',
-          amount:o.paidAmt, mode:o.payMode||'Cash', receivedBy:o.receivedBy||'', receiptNo:o.receiptNo||'',
-          payDate:new Date().toLocaleDateString('en-IN'), payTime:new Date().toLocaleTimeString('en-IN')
-        }]);
-      }
-    }
-  }catch(e){}
+  /* VER46: 7-tab schema - full order POST (Orders+OrderItems), payment alag tab me */
+  try{ if(typeof gsPost==='function'){ gsPost('orders',[o]); if(o.paidAmt>0) gsPost('payments',[{orderNo:o.orderNo,shop:o.shop,mobile:o.mobile,salesman:o.salesman,amount:o.paidAmt,mode:o.payMode,receivedBy:o.receivedBy,receiptNo:o.receiptNo,payDate:new Date().toLocaleDateString('en-IN'),payTime:new Date().toLocaleTimeString('en-IN')}]); } }catch(e){}
   if(url){ try{ /* TABLE ORDER: Order No | Date-Time | Shop | Mobile | Order Items | Total | Units | Salesman | Paid - isi order me Sheet me jayega */
   var q='?orderNo='+encodeURIComponent(o.orderNo)+'&dt='+encodeURIComponent(o.dt)+'&shop='+encodeURIComponent(o.shop)+'&mobile='+encodeURIComponent(o.mobile)+'&items='+encodeURIComponent(o.items)+'&total='+encodeURIComponent(o.total)+'&units='+encodeURIComponent(o.units)+'&salesman='+encodeURIComponent(o.salesman)+'&paid='+encodeURIComponent(o.paid); if(typeof gsSendOnce==='function'){ gsSendOnce(o, url+q+(_ex>=0?'&update=1':'')); } else { fetch(url+q,{method:'GET',mode:'no-cors'}).catch(function(){}); } }catch(e){} } updateSyncBadge();
   return o;
@@ -2647,7 +2617,7 @@ async function testSb(){
 }
 function pushOrderToSb(o){
   var sb=getSB(); if(!sb) return Promise.resolve();
-  var _st=o.stage||'order'; var row={order_no:o.orderNo||'', dt:o.dt||'', shop:o.shop||'', mobile:o.mobile||'', items:o.items||'', total:parseFloat(o.total)||0, units:o.units||0, salesman:o.salesman||'', paid:!!o.paid, paid_amt:parseFloat(o.paidAmt)||0, stage:_st, status:_st, delivery_status:(_st==='delivered'?'delivered':'not_delivered'), cancel_return_reason:o.cancelReason||''};
+  var _st=o.stage||'order'; var row={order_no:o.orderNo||'', dt:o.dt||'', shop:o.shop||'', mobile:o.mobile||'', items:o.items||'', total:parseFloat(o.total)||0, units:o.units||0, salesman:o.salesman||'', paid:!!o.paid, paid_amt:parseFloat(o.paidAmt)||0, stage:_st, status:_st, delivery_status:(_st==='delivered'?'delivered':'not_delivered'), cancel_return_reason:o.cancelReason||''}; try{ if(window.KE69) row=window.KE69._map.orderRowDb(o,row); }catch(_e){} /* VER69: order_date, order_time, pay_type, balance, updated_at, driver, helper, pay_mode, received_by, receipt_no bhi jayein */
   return sbFetch(sb, 'orders?on_conflict=order_no', 'POST', row).then(function(res){
     if(res.ok || res.status===409){ try{var _sm=JSON.parse(localStorage.getItem('kalyan_synced_v1')||'{}'); _sm[o.orderNo||'']=1; localStorage.setItem('kalyan_synced_v1', JSON.stringify(_sm));}catch(e){} }
     if(!res.ok && res.status!==409) return res.text().then(function(m){ console.warn('Supabase save fail', res.status, m); });
@@ -2725,147 +2695,21 @@ function backupDownload(){
       if(!keep) continue;
       if(k && k.indexOf('kalyan_')===0){ data[k]=localStorage.getItem(k); n++; }
     }
-
-    /* VER69: Also build clean structured section for quick restore */
-    var structured={};
-    try{
-      if(sel.orders){
-        var ords=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');
-        if(Array.isArray(ords)){
-          structured.orders=ords.map(function(o){
-            if(!o||typeof o!=='object') return o;
-            if((!o.lines||!o.lines.length) && o.items && typeof keParseItemsText==='function'){
-              try{ o.lines=keParseItemsText(o.items); }catch(e){}
-            }
-            return o;
-          });
-        }
-      }
-      if(sel.customers){
-        structured.customers=JSON.parse(localStorage.getItem('kalyan_customers_v1')||'[]');
-      }
-      if(sel.products){
-        structured.products=JSON.parse(localStorage.getItem('kalyan_custom_products_v1')||'[]');
-      }
-      if(sel.payments){
-        /* payments live inside orders; also keep any separate key if present */
-        structured.payments=[];
-        try{
-          var allO=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');
-          allO.forEach(function(o){ if(o&&Array.isArray(o.payments)) structured.payments=structured.payments.concat(o.payments.map(function(p){ return Object.assign({orderNo:o.orderNo},p); })); });
-        }catch(e){}
-      }
-      structured.settings={};
-      try{ structured.settings.gs_url=localStorage.getItem('kalyan_gs_url_v2')||localStorage.getItem('kalyan_gs_url')||''; }catch(e){}
-      try{ structured.settings.sb_url=localStorage.getItem('kalyan_sb_url')||localStorage.getItem('kalyan_supabase_url')||''; }catch(e){}
-      try{ structured.settings.sb_key=localStorage.getItem('kalyan_sb_key')||localStorage.getItem('kalyan_supabase_key')||''; }catch(e){}
-    }catch(e){}
-
     var d=new Date(); var pad=function(x){return (x<10?'0':'')+x;};
     var name='Kalyan-Backup-'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.json';
-    var payload={
-      app:'kalyan',
-      version:69,
-      format:'structured',
-      saved:d.toISOString(),
-      data:data,                 /* raw localStorage keys – backward compatible */
-      structured:structured      /* clean structured section for quick restore */
-    };
-    var blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+    var blob=new Blob([JSON.stringify({app:'kalyan',version:2,format:'current',saved:d.toISOString(),data:data})],{type:'application/json'});
     var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
     document.body.appendChild(a); a.click();
     setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500);
-    bkStatus('✅ Structured Backup ban gaya ('+n+' items): '+name+' — Downloads me dekho',true);
+    bkStatus('✅ Select wala Backup ban gaya ('+n+' items): '+name+' — Downloads me dekho',true);
   }catch(e){ bkStatus('❌ Backup fail: '+(e&&e.message||e),false); }
 }
 
 function backupRestoreSheetDbOnlyStart(){ var id=(document.getElementById('bkId').value||'').trim(); var pw=(document.getElementById('bkPw').value||'').trim(); if(!id||!pw){ bkStatus('⚠️ Pehle Admin ID aur Password daalo (upar wale box me)',false); return; } var c=null; safeCall(function(){ c=JSON.parse(localStorage.getItem('kalyan_admin_v1')||'null'); }); if(!c) c={id:'ad',pw:'1122'}; if(id!==String(c.id) || pw!==String(c.pw)){ bkStatus('❌ Admin ID ya Password galat hai — restore nahi hoga',false); return; } bkStatus('✅ Admin sahi hai — ab backup file chuno (sirf Sheet/Database restore hoga)',true); document.getElementById('bkPw').value=''; document.getElementById('bkFileDb').click(); }
 function backupRestoreSheetDbOnly(inp){ var f=inp.files&&inp.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ try{ var j=JSON.parse(r.result); if(!j||j.app!=='kalyan'||!j.data) throw new Error('Ye Kalyan backup file nahi hai'); j.data=kalyanNormalizeRestore(j.data); var keep=['kalyan_gs_url_v2','kalyan_gs_url','kalyan_sheet_url','kalyan_sb_url','kalyan_sb_key','kalyan_supabase_url','kalyan_supabase_key','kalyan_db_url','kalyan_db_key']; var found=[]; keep.forEach(function(k){ if(j.data[k]!==undefined){ localStorage.setItem(k, j.data[k]); found.push(k); } }); if(!found.length){ bkStatus('❌ Is backup me Sheet/Database ki setting mili hi nahi (purana backup ho sakta hai — naya backup download karke try karo)',false); inp.value=''; return; } bkStatus('✅ Sheet/Database restore ho gaya ('+found.length+' setting) — Orders/Customers ko kuch nahi hua. Page reload ho raha hai...',true); setTimeout(function(){ location.reload(); },1200); }catch(e){ bkStatus('❌ Restore fail: '+(e&&e.message||e),false); } inp.value=''; }; r.readAsText(f); }
 
-function kalyanNormalizeRestore(data){
-  var out={};
-  Object.keys(data||{}).forEach(function(k){
-    var v=data[k];
-    try{ if(typeof v==='object'&&v!==null) v=JSON.stringify(v); }catch(e){}
-    if(typeof v!=='string'){ try{ v=JSON.stringify(v); }catch(e){ v=''; } }
-    out[k]=v;
-  });
-  function asArr(key){ try{ var a=JSON.parse(out[key]||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
-
-  /* VER69: Keep FULL structured order (lines, payments, pay fields) – do not strip */
-  if(out['kalyan_orders_v1']!==undefined){
-    var orders=asArr('kalyan_orders_v1').map(function(o){
-      if(!o||typeof o!=='object') return o;
-      var lines=o.lines||null;
-      if((!lines||!lines.length) && o.items && typeof keParseItemsText==='function'){
-        try{ lines=keParseItemsText(typeof o.items==='string'?o.items:JSON.stringify(o.items)); }catch(e){ lines=null; }
-      }
-      return {
-        orderNo: o.orderNo||o.order_no||o.id||'',
-        dt: o.dt||o.date||o.created||o.time||'',
-        shop: o.shop||o.shopName||o.customer||'',
-        mobile: o.mobile||o.phone||'',
-        salesman: o.salesman||o.salesmanName||'',
-        items: (typeof o.items==='string'?o.items:(Array.isArray(o.items)?o.items.join(' | '):'')),
-        total: Number(o.total||o.amount||0),
-        units: o.units||0,
-        stage: o.stage||o.status||'order',
-        paid: o.paid?1:0,
-        paidAmt: Number(o.paidAmt||o.paid_amt||0),
-        payType: o.payType||o.pay_type||'full',
-        balance: Number(o.balance||0),
-        payMode: o.payMode||o.pay_mode||'Cash',
-        receivedBy: o.receivedBy||o.received_by||'',
-        receiptNo: o.receiptNo||o.receipt_no||'',
-        lines: lines||[],
-        payments: Array.isArray(o.payments)?o.payments:[]
-      };
-    });
-    out['kalyan_orders_v1']=JSON.stringify(orders);
-  }
-
-  if(out['kalyan_customers_v1']!==undefined){
-    var cs=asArr('kalyan_customers_v1').map(function(c){
-      if(!c||typeof c!=='object') return c;
-      return {
-        name: c.name||c.shop||'',
-        mobile: c.mobile||c.phone||'',
-        addr: c.addr||c.address||c.addr1||'',
-        gst: c.gst||'',
-        beat: c.beat||'',
-        district: c.district||'',
-        state: c.state||''
-      };
-    });
-    out['kalyan_customers_v1']=JSON.stringify(cs);
-  }
-
-  if(out['kalyan_products_v1']!==undefined){
-    var ps=asArr('kalyan_products_v1').map(function(p){
-      if(!p||typeof p!=='object') return p;
-      return {
-        name: p.name||p.product||'',
-        rate: Number(p.rate||p.price||0),
-        unit: p.unit||p.unitLabel||'UNIT',
-        category: p.category||p.cat||'',
-        mrp: Number(p.mrp||0),
-        caseQty: Number(p.caseQty||p.case_qty||0)
-      };
-    });
-    out['kalyan_products_v1']=JSON.stringify(ps);
-  }
-  return out;
-}
-function kalyanRestoreCounts(data){
-  function n(key){ try{ var a=JSON.parse(data[key]||'[]'); return Array.isArray(a)?a.length:0; }catch(e){ return 0; } }
-  var o=n('kalyan_orders_v1'), c=n('kalyan_customers_v1'), p=n('kalyan_custom_products_v1')||n('kalyan_products_v1');
-  var withLines=0;
-  try{
-    var arr=JSON.parse(data['kalyan_orders_v1']||'[]');
-    if(Array.isArray(arr)) arr.forEach(function(x){ if(x&&x.lines&&x.lines.length) withLines++; });
-  }catch(e){}
-  return 'Orders: '+o+' (structured lines: '+withLines+'), Customers: '+c+', Products: '+p;
-}
+function kalyanNormalizeRestore(data){ var out={}; Object.keys(data||{}).forEach(function(k){ var v=data[k]; try{ if(typeof v==='object'&&v!==null) v=JSON.stringify(v); }catch(e){} if(typeof v!=='string'){ try{ v=JSON.stringify(v); }catch(e){ v=''; } } out[k]=v; }); function asArr(key){ try{ var a=JSON.parse(out[key]||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } } function asObj(key){ try{ var o=JSON.parse(out[key]||'{}'); return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; }catch(e){ return {}; } } if(out['kalyan_orders_v1']!==undefined){ var orders=asArr('kalyan_orders_v1').map(function(o){ if(!o||typeof o!=='object') return o; return { orderNo:o.orderNo||o.order_no||o.id||'', shop:o.shop||o.shopName||o.customer||'', mobile:o.mobile||o.phone||'', salesman:o.salesman||o.salesmanName||'', items:o.items||o.products||o.lines||[], products:o.products||o.items||o.lines||[], total:Number(o.total||o.amount||0), date:o.date||o.created||o.time||'', status:o.status||'pending' }; }); out['kalyan_orders_v1']=JSON.stringify(orders); } if(out['kalyan_customers_v1']!==undefined){ var cs=asArr('kalyan_customers_v1').map(function(c){ if(!c||typeof c!=='object') return c; return { name:c.name||c.shop||'', mobile:c.mobile||c.phone||'', address:c.address||c.addr1||'', beat:c.beat||'', district:c.district||'', state:c.state||'' }; }); out['kalyan_customers_v1']=JSON.stringify(cs); } if(out['kalyan_products_v1']!==undefined){ var ps=asArr('kalyan_products_v1').map(function(p){ if(!p||typeof p!=='object') return p; return { name:p.name||p.product||'', rate:Number(p.rate||p.price||0), unit:p.unit||'case', category:p.category||'' }; }); out['kalyan_products_v1']=JSON.stringify(ps); } return out; }
+function kalyanRestoreCounts(data){ function n(key){ try{ var a=JSON.parse(data[key]||'[]'); return Array.isArray(a)?a.length:0; }catch(e){ return 0; } } return 'Orders: '+n('kalyan_orders_v1')+', Customers: '+n('kalyan_customers_v1')+', Products: '+n('kalyan_products_v1'); }
 
 function kalyanDownloadJson(obj,name){ var blob=new Blob([JSON.stringify(obj)],{type:'application/json'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
 function kalyanStamp(){ var d=new Date(); var pad=function(x){return (x<10?'0':'')+x;}; return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes()); }
@@ -2883,40 +2727,7 @@ function backupRestore(inp){
   r.onload=function(){
     try{
       var j=JSON.parse(r.result);
-      if(!j||j.app!=='kalyan') throw new Error('Ye Kalyan backup file nahi hai');
-
-      /* VER69: Prefer clean structured section if present */
-      if(j.structured && (j.structured.orders || j.structured.customers)){
-        if(j.structured.orders){
-          localStorage.setItem('kalyan_orders_v1', JSON.stringify(j.structured.orders));
-        }
-        if(j.structured.customers){
-          localStorage.setItem('kalyan_customers_v1', JSON.stringify(j.structured.customers));
-        }
-        if(j.structured.products){
-          localStorage.setItem('kalyan_custom_products_v1', JSON.stringify(j.structured.products));
-        }
-        if(j.structured.settings){
-          if(j.structured.settings.gs_url) localStorage.setItem('kalyan_gs_url_v2', j.structured.settings.gs_url);
-          if(j.structured.settings.sb_url) localStorage.setItem('kalyan_sb_url', j.structured.settings.sb_url);
-          if(j.structured.settings.sb_key) localStorage.setItem('kalyan_sb_key', j.structured.settings.sb_key);
-        }
-        /* Also restore any remaining raw keys for full compatibility */
-        if(j.data){
-          j.data=kalyanNormalizeRestore(j.data);
-          Object.keys(j.data).forEach(function(k){
-            if(k.indexOf('kalyan_')===0 && !localStorage.getItem(k)) localStorage.setItem(k, j.data[k]);
-          });
-        }
-        bkStatus('✅ Structured Restore ho gaya (v'+ (j.version||'?') +'). Page reload ho raha hai...',true);
-        setTimeout(function(){ location.reload(); },1200);
-        inp.value='';
-        return;
-      }
-
-      /* Fallback: old format (raw localStorage dump) */
-      if(!j.data) throw new Error('Ye Kalyan backup file nahi hai');
-      j.data=kalyanNormalizeRestore(j.data);
+      if(!j||j.app!=='kalyan'||!j.data) throw new Error('Ye Kalyan backup file nahi hai'); j.data=kalyanNormalizeRestore(j.data);
       var keys=Object.keys(j.data);
       if(!confirm('Restore karne se abhi ka data is backup se replace ho jayega ('+keys.length+' items). Aage badhein?')){ inp.value=''; return; }
       keys.forEach(function(k){ if(k.indexOf('kalyan_')===0) localStorage.setItem(k, j.data[k]); });
@@ -5774,28 +5585,6 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
               catalog_rate:(l.orig==null?null:r2(l.orig)),scheme:l.scheme||'',amount:r2(tu*(+l.rate||0))};
     });
   }
-  /* VER69: Structured rows for Google Sheet OrderItems tab (same shape as Supabase order_items) */
-  function toSheetItemRows(orderNo, lines){
-    if(!lines||!lines.length) return [];
-    return lines.map(function(l,i){
-      var tu=(l.u||0)+(l.cs||0)*(l.cq||0);
-      return {
-        orderNo: orderNo,
-        line_no: i+1,
-        product: l.name||'',
-        unit_label: l.unitLabel||'UNIT',
-        cases: l.cs||0,
-        case_qty: l.cq||0,
-        loose_units: l.u||0,
-        total_units: tu,
-        rate: r2(l.rate),
-        catalog_rate: (l.orig==null?'':r2(l.orig)),
-        scheme: l.scheme||'',
-        amount: r2(tu*(+l.rate||0))
-      };
-    });
-  }
-  window.toSheetItemRows=toSheetItemRows;
   function hdr(sb,prefer){ return {'apikey':sb.key,'Authorization':'Bearer '+sb.key,'Content-Type':'application/json','Prefer':prefer}; }
 
   function pushLines(o){
@@ -6466,6 +6255,305 @@ window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.tex
     document.body.appendChild(b);
   });
   window.addEventListener('appinstalled',function(){ var b=document.getElementById('pwaInstallBtn'); if(b) b.remove(); });
+})();
+</script>
+
+<!-- ===== VER69: Database + Google Sheet same schema | dono me data | retry | dashboard fix | SYNC page ===== -->
+<div id="sheetSyncPage" style="display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh">
+  <h2 style="color:#1A8A3A;margin:6px 0 4px">🔁 DATABASE ⇄ SHEET SYNC</h2>
+  <p style="font-size:13px;color:#444;margin:0 0 10px">Har table ka count: Database / Is phone / Sheet. Sab barabar ho to ✅.</p>
+  <div id="ss69Tbl" style="background:#fff;border-radius:12px;padding:8px;font-size:13px;overflow-x:auto">CHECK KARO dabao...</div>
+  <button type="button" onclick="KE69.check()" style="width:100%;margin-top:10px;padding:14px;border:0;border-radius:12px;background:#1565C0;color:#fff;font-size:16px;font-weight:900">🔍 CHECK KARO</button>
+  <button type="button" onclick="KE69.setupSheet()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#6A1B9A;color:#fff;font-size:16px;font-weight:900">🛠️ SHEET KE TABS BANAO (setup)</button>
+  <button type="button" onclick="KE69.dbToSheet()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#1A8A3A;color:#fff;font-size:16px;font-weight:900">⬆️ DATABASE → SHEET (sab data bhejo)</button>
+  <button type="button" onclick="KE69.phoneToBoth()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#FF7A00;color:#fff;font-size:16px;font-weight:900">📱 PHONE → DATABASE + SHEET</button>
+  <pre id="ss69Log" style="background:#102418;color:#cfe;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;margin-top:10px;min-height:60px"></pre>
+  <button type="button" onclick="showTab('admin')" style="width:100%;margin-top:8px;padding:14px;border:2px solid #1A8A3A;border-radius:12px;background:#fff;color:#1A8A3A;font-size:16px;font-weight:900">← BACK</button>
+</div>
+<script>
+(function(){
+'use strict';
+var SCHEMA = {"orders":{"key":["order_no"],"cols":[["id","n"],["order_no","t"],["dt","t"],["order_date","t"],["order_time","t"],["shop","t"],["mobile","t"],["items","t"],["total","n"],["units","n"],["salesman","t"],["paid","b"],["paid_amt","n"],["stage","t"],["status","t"],["delivery_status","t"],["cancel_return_reason","t"],["driver","t"],["helper","t"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["created_at","t"],["balance","n"],["pay_type","t"],["updated_at","t"]]},"order_items":{"key":["order_no","line_no"],"cols":[["id","n"],["order_no","t"],["line_no","n"],["product","t"],["unit_label","t"],["cases","n"],["case_qty","n"],["loose_units","n"],["total_units","n"],["rate","n"],["catalog_rate","n"],["scheme","t"],["amount","n"],["created_at","t"]]},"customers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["addr","t"],["address","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"]]},"products":{"key":["name"],"cols":[["id","n"],["name","t"],["cat","t"],["brand","t"],["mrp","n"],["rate","n"],["case_qty","n"],["unit_label","t"],["hsn","t"],["barcode","t"],["gst_rate","n"],["pack_size","t"],["created_at","t"],["scheme","t"],["photo_url","t"],["active","b"]]},"payments":{"key":["pay_id"],"cols":[["id","n"],["order_no","t"],["shop","t"],["mobile","t"],["salesman","t"],["amount","n"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["cheque_no","t"],["cheque_bank","t"],["cheque_date","t"],["upi_txn_id","t"],["pay_date","t"],["pay_time","t"],["created_at","t"],["pay_id","t"]]},"salesman_travel":{"key":["id"],"cols":[["id","t"],["travel_date","t"],["salesman","t"],["salesman_id","t"],["start_time","t"],["start_lat","n"],["start_lng","n"],["start_km","n"],["end_time","t"],["end_lat","n"],["end_lng","n"],["end_km","n"],["distance_km","n"],["duration_min","n"],["note","t"],["status","t"],["created_at","t"],["updated_at","t"]]},"login":{"key":["role","name","login_time"],"cols":[["id","n"],["role","t"],["name","t"],["mobile","t"],["login_time","t"],["logout_time","t"],["duration_minutes","n"],["created_at","t"]]},"shops":{"key":["mobile"],"cols":[["id","n"],["shop_name","t"],["mobile","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["salesman","t"],["created_at","t"]]},"stock":{"key":["name"],"cols":[["id","n"],["name","t"],["qty","n"],["created_at","t"]]},"suppliers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["items","t"],["created_at","t"]]},"ke_pay_requests":{"key":["id"],"cols":[["id","n"],["mobile","t"],["shop","t"],["amount","n"],["upi_txn_id","t"],["status","t"],["created_at","t"],["decided_at","t"],["decided_by","t"],["alloc","t"]]}};
+var GSK='kalyan_gs_url_v2', QK='ke69_gsq', DQ='ke69_dbq', PK='ke69_pend', CK='ke69_created', AK='ke69_autosync';
+function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function num(x){ var n=parseFloat(x); return isNaN(n)?0:n; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function gsUrl(){ try{ return localStorage.getItem(GSK)||''; }catch(e){ return ''; } }
+function clean(o){ var r={}; Object.keys(o).forEach(function(k){ if(o[k]!==undefined) r[k]=o[k]; }); return r; }
+function logp(t){ var el=document.getElementById('ss69Log'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
+
+/* ---------- date helpers ---------- */
+var MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function dtParts(dt){
+  var m=String(dt||'').match(/(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4}),?\s+(\d{1,2}):(\d{2})\s*([apAP])\.?[mM]/);
+  if(!m) return {d:null,t:null};
+  var h=parseInt(m[4],10)%12; if(/p/i.test(m[6])) h+=12;
+  var p=function(n){ return ('0'+n).slice(-2); };
+  return {d:m[3]+'-'+p(MON[m[2].toLowerCase()]||1)+'-'+p(parseInt(m[1],10)), t:p(h)+':'+m[5]+':00'};
+}
+window.parseDashDate=function(s){
+  var p=dtParts(s); if(p.d) return new Date(p.d+'T'+p.t);
+  var d=new Date(s); return isNaN(d.getTime())?null:d;
+};
+
+/* ---------- Google Sheet queue (retry ke saath) ---------- */
+var sending=false;
+function sheetQueue(table,rows){
+  if(!rows||!rows.length||!SCHEMA[table]) return;
+  var q=J(QK,[]);
+  for(var i=0;i<rows.length;i+=100) q.push({t:table,r:rows.slice(i,i+100)});
+  if(q.length>1500) q=q.slice(-1500);
+  S(QK,q); flushSheet();
+}
+function flushSheet(){
+  if(sending) return; var u=gsUrl(); if(!u||navigator.onLine===false) return;
+  var q=J(QK,[]); if(!q.length) return; sending=true;
+  var b=q[0];
+  fetch(u,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({table:b.t,rows:b.r})})
+   .then(function(){ var q2=J(QK,[]); q2.shift(); S(QK,q2); sending=false; if(q2.length) setTimeout(flushSheet,120); })
+   .catch(function(){ sending=false; });
+}
+
+/* ---------- Database queue (retry ke saath) ---------- */
+var dbSending=false;
+function dbQueue(table,conflict,rows){
+  if(!rows||!rows.length) return;
+  var q=J(DQ,[]);
+  for(var i=0;i<rows.length;i+=100) q.push({t:table,c:conflict,r:rows.slice(i,i+100),n:0});
+  if(q.length>1500) q=q.slice(-1500);
+  S(DQ,q); flushDb();
+}
+function flushDb(){
+  if(dbSending||navigator.onLine===false) return; var sb=null; try{ sb=getSB(); }catch(e){} if(!sb) return;
+  var q=J(DQ,[]); if(!q.length) return; dbSending=true; var b=q[0];
+  sbFetch(sb,b.t+'?on_conflict='+b.c,'POST',b.r).then(function(res){
+    var q2=J(DQ,[]); var first=q2[0];
+    if(res.ok||res.status===409){ q2.shift(); }
+    else if(res.status>=400&&res.status<500){ if(first){ first.n=(first.n||0)+1; if(first.n>=3){ q2.shift(); console.warn('VER69 DB reject',b.t,res.status); } } }
+    S(DQ,q2); dbSending=false; if(q2.length) setTimeout(flushDb,150);
+  }).catch(function(){ dbSending=false; });
+}
+
+/* ---------- row mappers (DB column naam = Sheet column naam) ---------- */
+function orderBase(o){
+  var st=o.stage||'order';
+  return {order_no:o.orderNo||'', dt:o.dt||'', shop:o.shop||'', mobile:o.mobile||'', items:o.items||'', total:num(o.total), units:o.units||0, salesman:o.salesman||'',
+    paid:!!o.paid, paid_amt:num(o.paidAmt), stage:st, status:st, delivery_status:(st==='delivered'?'delivered':'not_delivered'), cancel_return_reason:o.cancelReason||''};
+}
+function orderRowDb(o,row){
+  row=row||orderBase(o);
+  var p=dtParts(o.dt), tot=num(o.total), pa=num(o.paidAmt);
+  row.order_date=p.d; row.order_time=p.t;
+  row.driver=o.driver||''; row.helper=o.helper||''; row.pay_mode=o.payMode||''; row.received_by=o.receivedBy||''; row.receipt_no=o.receiptNo||'';
+  row.balance=Math.max(0,tot-pa);
+  row.pay_type=o.payType||(pa>=tot&&tot>0?'full':(pa>0?'part':'udhar'));
+  row.updated_at=new Date().toISOString();
+  return row;
+}
+function itemRows(o){
+  var lines=(o.lines&&o.lines.length)?o.lines:(window.keParseItemsText?window.keParseItemsText(o.items):[]); var no=String(o.orderNo||'');
+  return (lines||[]).map(function(l,i){
+    var tu=(l.u||0)+(l.cs||0)*(l.cq||0), r2=function(x){ return Math.round((+x||0)*100)/100; };
+    return {order_no:no,line_no:i+1,product:l.name,unit_label:l.unitLabel||'UNIT',cases:l.cs||0,case_qty:l.cq||0,loose_units:l.u||0,total_units:tu,rate:r2(l.rate),
+      catalog_rate:(l.orig==null?null:r2(l.orig)),scheme:l.scheme||'',amount:r2(tu*(+l.rate||0))};
+  });
+}
+function customerRow(c){
+  return clean({mobile:String(c.mobile||''),name:c.name||c.shopName||'',addr:c.addr||c.address||'',address:c.addr||c.address||'',gst:c.gst||'',
+    address1:c.address1,address2:c.address2,landmark:c.landmark,location:c.location,beat:c.beat,district:c.district,state:c.state});
+}
+function shopRow(s){
+  return clean({shop_name:s.shopName||s.name||'',mobile:String(s.mobile||''),address1:s.address1,address2:s.address2,landmark:s.landmark,location:s.location,beat:s.beat,district:s.district,state:s.state,salesman:s.salesman});
+}
+function productRow(p){
+  return {name:p.name||'',cat:p.cat||p.category||'',mrp:num(p.mrp),rate:num(p.rate),case_qty:num(p.caseQty||p.case_qty),unit_label:p.unitLabel||p.unit_label||'UNIT',hsn:p.hsn||'',scheme:p.scheme||'',photo_url:p.img||p.photo_url||'',active:p.active!==false};
+}
+function travelRow(r){
+  return clean({id:String(r.id||''),travel_date:r.date,salesman:r.salesman,salesman_id:r.salesmanId||'',start_time:r.startTime,start_lat:r.startLat,start_lng:r.startLng,start_km:r.startKm,
+    end_time:r.endTime,end_lat:r.endLat,end_lng:r.endLng,end_km:r.endKm,distance_km:r.distanceKm,duration_min:r.durationMin,note:r.note||'',status:r.status,updated_at:new Date().toISOString()});
+}
+function paymentRow(p){
+  var d=new Date();
+  return {pay_id:String(p.orderNo||'')+'-'+Date.now(),order_no:p.orderNo||'',shop:p.shop||'',mobile:p.mobile||'',salesman:p.salesman||'',amount:num(p.amount),pay_mode:p.mode||p.payMode||'',received_by:p.receivedBy||'',receipt_no:p.receiptNo||'',
+    pay_date:d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2),pay_time:('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2)};
+}
+
+/* ---------- ORDER: dono jagah + retry ---------- */
+function getLocalOrders(){ try{ return JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]'); }catch(e){ return []; } }
+function createdAt(no){ var m=J(CK,{}); if(!m[no]){ m[no]=new Date().toISOString(); var ks=Object.keys(m); if(ks.length>3000) ks.slice(0,ks.length-3000).forEach(function(k){delete m[k];}); S(CK,m); } return m[no]; }
+function sheetOrder(o){
+  var row=orderRowDb(o); row.created_at=createdAt(row.order_no);
+  sheetQueue('orders',[row]); sheetQueue('order_items',itemRows(o));
+}
+var prevPush=window.pushOrderToSb, inRetry=false;
+window.pushOrderToSb=function(o){
+  if(!o||!o.orderNo||typeof prevPush!=='function') return prevPush?prevPush.apply(this,arguments):Promise.resolve();
+  var no=String(o.orderNo), pend=J(PK,{});
+  pend[no]=(pend[no]||0); S(PK,pend);
+  try{ var sm=J('kalyan_synced_v1',{}); delete sm[no]; S('kalyan_synced_v1',sm); }catch(e){}
+  if(!inRetry){ try{ sheetOrder(o); }catch(e){ console.warn('VER69 sheet',e); } }
+  var p; try{ p=prevPush.call(this,o); }catch(e){ p=Promise.resolve(); }
+  return Promise.resolve(p).then(function(){
+    var sm2=J('kalyan_synced_v1',{}); if(sm2[no]){ var pe=J(PK,{}); delete pe[no]; S(PK,pe); }
+  },function(){});
+};
+function retryPending(){
+  if(navigator.onLine===false) return; var pend=J(PK,{}), keys=Object.keys(pend); if(!keys.length) return;
+  var orders=getLocalOrders();
+  keys.forEach(function(no,i){
+    var o=orders.filter(function(x){return String(x.orderNo)===no;})[0];
+    if(!o){ var pe=J(PK,{}); delete pe[no]; S(PK,pe); return; }
+    setTimeout(function(){ inRetry=true; try{ window.pushOrderToSb(o); }catch(e){} inRetry=false; }, i*700);
+  });
+}
+
+/* khali order number na bane */
+var prevSave=window.saveOrderToSheet;
+if(typeof prevSave==='function' && typeof nextOrderNo==='function'){
+  window.saveOrderToSheet=function(shop,mobile,items,tot,units,orderNo){
+    var a=Array.prototype.slice.call(arguments);
+    if(!a[5]||!String(a[5]).trim()){ try{ a[5]=nextOrderNo(); }catch(e){ a[5]='KE-'+Date.now(); } }
+    return prevSave.apply(this,a);
+  };
+}
+
+/* ---------- baaki tables: gsPost ko Database + Sheet dono me badlo ---------- */
+window.gsPost=function(type,rows){
+  try{
+    rows=rows||[];
+    if(type==='orders') return;                                   /* pushOrderToSb already Database + Sheet dono karta hai */
+    if(type==='customers'){ var cr=rows.map(customerRow).filter(function(r){return r.mobile;}); sheetQueue('customers',cr); return; }
+    if(type==='products'){ var pr=rows.map(productRow).filter(function(r){return r.name;}); sheetQueue('products',pr); dbQueue('products','name',pr); return; }
+    if(type==='travel'){ sheetQueue('salesman_travel',rows.map(travelRow).filter(function(r){return r.id;})); return; }
+    if(type==='payments'){ var pay=rows.map(paymentRow).filter(function(r){return r.order_no&&r.amount>0;}); sheetQueue('payments',pay); dbQueue('payments','pay_id',pay); return; }
+    if(type==='login'){
+      var lr=rows.map(function(r){
+        var x={role:r.role||'',name:r.name||'',mobile:r.mobile||'',login_time:r.login_time||'',logout_time:r.logout_time||'',duration_minutes:r.duration_minutes===''?undefined:r.duration_minutes};
+        if(!x.login_time&&!x.role){ var s=J('kalyan_role_v1',null); if(s){ x.role=s.role||''; x.name=s.name||''; } }
+        return clean(x);
+      });
+      sheetQueue('login',lr); return;
+    }
+  }catch(e){ console.warn('VER69 gsPost',e); }
+};
+
+/* ---------- ADMIN DASHBOARD: 4 gum functions wapas ---------- */
+var DP='today';
+function inPeriod(d,p){
+  if(!d) return false; var n=new Date(), a=new Date(d.getFullYear(),d.getMonth(),d.getDate()), t=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  if(p==='today') return a.getTime()===t.getTime();
+  if(p==='week') return a.getTime()<=t.getTime() && (t.getTime()-a.getTime())<7*86400000;
+  return a.getFullYear()===t.getFullYear() && a.getMonth()===t.getMonth();
+}
+function rs(n){ return 'Rs '+Math.round(n).toLocaleString('en-IN'); }
+function listHtml(arr,fn,max){ if(!arr.length) return '<div>Kuch nahi</div>'; return arr.slice(0,max||8).map(fn).join('')+(arr.length>(max||8)?'<div>... +'+(arr.length-(max||8))+' aur</div>':''); }
+window.renderNewDash=function(){
+  var g=function(id){ return document.getElementById(id); }; if(!g('dbSaleAmt')) return;
+  ['today','week','month'].forEach(function(p){ var b=g('dp_'+p); if(b){ b.classList.toggle('active',p===DP); b.style.background=(p===DP?'#1A8A3A':''); b.style.color=(p===DP?'#fff':''); } });
+  var list=getLocalOrders().filter(function(o){ return inPeriod(window.parseDashDate(o.dt),DP); });
+  var sum=function(a,f){ return a.reduce(function(s,o){ return s+f(o); },0); };
+  var tot=function(o){ return num(o.total); };
+  var del=list.filter(function(o){return o.stage==='delivered';}), pen=list.filter(function(o){return o.stage!=='delivered';});
+  var udh=sum(pen,function(o){ return Math.max(0,num(o.total)-num(o.paidAmt)); });
+  g('dbSaleAmt').textContent=rs(sum(list,tot)); g('dbSaleSub').textContent=list.length+' Bill | '+sum(list,function(o){return num(o.units);})+' Unit';
+  g('dbBillN').textContent=list.length; g('dbBillSub').textContent=rs(sum(list,tot));
+  g('dbPendN').textContent=pen.length; g('dbPendSub').textContent=rs(sum(pen,tot))+' | Udhari '+rs(udh);
+  g('dbDelN').textContent=del.length; g('dbDelSub').textContent=rs(sum(del,tot));
+  var byShop={}; list.forEach(function(o){ byShop[o.shop||'-']=(byShop[o.shop||'-']||0)+num(o.total); });
+  var shops=Object.keys(byShop).sort(function(a,b){return byShop[b]-byShop[a];});
+  var oneO=function(o){ return '<div>'+esc(o.orderNo||'-')+' • '+esc(o.shop||'')+' • '+rs(num(o.total))+'</div>'; };
+  g('db_sale').innerHTML='<b>Top dukaan:</b>'+listHtml(shops,function(s){ return '<div>'+esc(s)+' — '+rs(byShop[s])+'</div>'; },5);
+  g('db_bill').innerHTML=listHtml(list,oneO,8); g('db_pend').innerHTML=listHtml(pen,oneO,8); g('db_del').innerHTML=listHtml(del,oneO,8);
+  var bySm={}, cnt={}; list.forEach(function(o){ var k=o.salesman||'Shop/Admin'; bySm[k]=(bySm[k]||0)+num(o.total); cnt[k]=(cnt[k]||0)+1; });
+  var sms=Object.keys(bySm).sort(function(a,b){return bySm[b]-bySm[a];});
+  g('dbSmSub').textContent=sms.length?sms.length+' salesman':'No sales';
+  g('db_sm').innerHTML=sms.length?sms.map(function(k){ return '<div>'+esc(k)+' — '+rs(bySm[k])+' ('+cnt[k]+' bill)</div>'; }).join(''):'<div>Kuch nahi</div>';
+};
+window.setDashPeriod=function(p){ DP=p||'today'; window.renderNewDash(); };
+window.toggleDashBox=function(id){ var e=document.getElementById(id); if(!e) return; var open=e.classList.toggle('open'); e.style.display=open?'block':'none'; };
+
+/* ---------- SYNC PAGE ---------- */
+var TABLES=Object.keys(SCHEMA);
+function sbGet(path,extra){ var sb=getSB(); if(!sb) return Promise.reject(new Error('Database connect nahi')); var h={apikey:sb.key,Authorization:'Bearer '+sb.key}; for(var k in (extra||{})) h[k]=extra[k]; return fetch(sb.url+'/rest/v1/'+path,{headers:h}); }
+function dbCount(t){ return sbGet(t+'?select=*&limit=1',{Prefer:'count=exact'}).then(function(r){ var m=(r.headers.get('content-range')||'').match(/\/(\d+)$/); return m?parseInt(m[1],10):-1; }).catch(function(){ return -1; }); }
+function sheetCounts(){
+  var u=gsUrl(); if(!u) return Promise.resolve(null);
+  return fetch(u+'?action=counts').then(function(r){ return r.json(); }).then(function(j){ return j&&j.ok?j.counts:null; }).catch(function(){ return null; });
+}
+function localCount(t){
+  try{
+    if(t==='orders') return getLocalOrders().length;
+    if(t==='customers') return J('kalyan_customers_v1',[]).length;
+    if(t==='shops') return J('kalyan_shops_v1',[]).length;
+    if(t==='suppliers') return J('kalyan_suppliers_v1',[]).length;
+    if(t==='stock') return Object.keys(J('kalyan_stock_v1',{})).length;
+    if(t==='salesman_travel') return J('kalyan_travel_v1',[]).length;
+    if(t==='order_items') return getLocalOrders().reduce(function(s,o){ return s+itemRows(o).length; },0);
+  }catch(e){}
+  return '-';
+}
+function cell(v){ return v===-1||v==null?'❓':v; }
+var KE69={
+  openPage:function(){ try{ hideMainPagesForDetail(); }catch(e){} var p=document.getElementById('sheetSyncPage'); if(p){ p.style.display='block'; window.scrollTo(0,0); } KE69.check(); },
+  check:function(){
+    var box=document.getElementById('ss69Tbl'); if(box) box.textContent='⏳ Check ho raha hai...';
+    Promise.all([sheetCounts()].concat(TABLES.map(dbCount))).then(function(res){
+      var sc=res[0], h='<table style="width:100%;border-collapse:collapse"><tr style="background:#E8F5E9"><th align="left">Table / Tab</th><th>Database</th><th>Phone</th><th>Sheet</th><th></th></tr>';
+      TABLES.forEach(function(t,i){
+        var d=res[i+1], s=sc?sc[t]:null, ok=(sc&&d>=0&&s===d);
+        h+='<tr style="border-top:1px solid #ddd"><td>'+t+'</td><td align="center">'+cell(d)+'</td><td align="center">'+localCount(t)+'</td><td align="center">'+(s==null||s<0?'❓':s)+'</td><td>'+(ok?'✅':'⚠️')+'</td></tr>';
+      });
+      h+='</table>'+(sc?'':'<div style="color:#D32F2F;margin-top:6px">❓ Sheet ka jawab nahi aaya. Apps Script me naya Code.gs paste karke New version deploy karo, phir "SHEET KE TABS BANAO" dabao.</div>');
+      if(box) box.innerHTML=h;
+    });
+  },
+  setupSheet:function(){ var u=gsUrl(); if(!u){ logp('❌ Sheet URL nahi hai'); return; } try{ fetch(u+'?action=setup',{mode:'no-cors'}).catch(function(){}); }catch(e){} logp('✅ Setup bheja. 20 sec baad CHECK KARO dabao.'); },
+  dbToSheet:function(silent){
+    if(!gsUrl()){ if(!silent) logp('❌ Sheet URL nahi hai'); return Promise.resolve(); }
+    var chain=Promise.resolve();
+    TABLES.forEach(function(t){
+      chain=chain.then(function(){
+        var all=[], off=0;
+        var step=function(){
+          return sbGet(t+'?select=*&order=id.asc&limit=500&offset='+off).then(function(r){ return r.ok?r.json():[]; }).then(function(rows){
+            rows.forEach(function(x){ if(x.alloc&&typeof x.alloc==='object') x.alloc=JSON.stringify(x.alloc); all.push(x); });
+            if(rows.length===500){ off+=500; return step(); }
+          });
+        };
+        return step().then(function(){ sheetQueue(t,all); if(!silent) logp('⬆️ '+t+': '+all.length+' row sheet ko bheji'); });
+      }).catch(function(e){ if(!silent) logp('⚠️ '+t+': '+e.message); });
+    });
+    return chain.then(function(){ try{ localStorage.setItem(AK,String(Date.now())); }catch(e){} if(!silent) logp('✅ Ho gaya. 1 minute baad CHECK KARO dabao.'); });
+  },
+  phoneToBoth:function(){
+    var n=0; getLocalOrders().forEach(function(o,i){ if(o&&o.orderNo){ n++; setTimeout(function(){ try{ window.pushOrderToSb(o); }catch(e){} }, i*200); } });
+    var cust=J('kalyan_customers_v1',[]).map(customerRow).filter(function(r){return r.mobile;}); sheetQueue('customers',cust); dbQueue('customers','mobile',cust);
+    var shops=J('kalyan_shops_v1',[]).map(shopRow).filter(function(r){return r.mobile;}); sheetQueue('shops',shops); dbQueue('shops','mobile',shops);
+    var sup=J('kalyan_suppliers_v1',[]).map(function(s){ return {name:s.name||'',mobile:String(s.mobile||''),items:s.items||''}; }).filter(function(r){return r.mobile;}); sheetQueue('suppliers',sup); dbQueue('suppliers','mobile',sup);
+    var st=J('kalyan_stock_v1',{}); var stk=Object.keys(st).map(function(k){ return {name:k,qty:parseInt(st[k],10)||0}; }); sheetQueue('stock',stk); dbQueue('stock','name',stk);
+    var cp=J('kalyan_custom_products_v1',[]).map(productRow).filter(function(r){return r.name;}); sheetQueue('products',cp); dbQueue('products','name',cp);
+    var tr=J('kalyan_travel_v1',[]).map(travelRow).filter(function(r){return r.id;}); sheetQueue('salesman_travel',tr);
+    try{ if(typeof travelPushPending==='function') travelPushPending(); }catch(e){}
+    logp('📱 '+n+' order, '+cust.length+' customer, '+shops.length+' shop, '+sup.length+' supplier, '+stk.length+' stock, '+cp.length+' product, '+tr.length+' travel Database + Sheet ko bheje.\n1 minute baad CHECK KARO dabao.');
+  },
+  /* test/internal */
+  _map:{orderRowDb:orderRowDb,orderBase:orderBase,itemRows:itemRows,customerRow:customerRow,productRow:productRow,paymentRow:paymentRow,travelRow:travelRow,dtParts:dtParts},
+  _flush:function(){ flushSheet(); flushDb(); retryPending(); }
+};
+window.KE69=KE69;
+
+/* showTab chalte hi ye page band */
+(function(){ var _st=window.showTab; if(typeof _st==='function'){ window.showTab=function(){ var p=document.getElementById('sheetSyncPage'); if(p) p.style.display='none'; var r=_st.apply(this,arguments); try{ if(arguments[0]==='admin') window.renderNewDash(); }catch(e){} return r; }; } })();
+
+/* background: online aate hi, har 45 sec, app wapas khulte hi dobara bhejo */
+window.addEventListener('online',function(){ setTimeout(KE69._flush,800); });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) setTimeout(KE69._flush,800); });
+setInterval(KE69._flush,45000);
+setTimeout(KE69._flush,4000);
+/* admin ke liye: 12 ghante me ek baar Database -> Sheet (ids aur purana data bhi sheet me aa jaye) */
+setTimeout(function(){ try{ var r=J('kalyan_role_v1',null); var last=parseInt(localStorage.getItem(AK)||'0',10); if(r&&r.role==='admin'&&Date.now()-last>12*3600*1000) KE69.dbToSheet(true); }catch(e){} },12000);
+try{ setTimeout(function(){ if(document.getElementById('dbSaleAmt')) window.renderNewDash(); },1500); }catch(e){}
 })();
 </script>
 </body>
