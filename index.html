@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1A8A3A">
-<!-- KE_x5f_VER69_PWA: installable app (manifest + service worker + icons) -->
+<!-- KE_x5f_VER70_PWA: installable app (manifest + service worker + icons) -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -297,6 +297,7 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <button class="sheetBtn" onclick="toggleAdminMenu(event)" style="width:100%">☰ MENU ▾</button>
 <div class="dropMenu" id="adminMenuPanel">
 <button class="dropItem" onclick="closeAdminMenu();openMenuPage('new')" style="background:#E8F5E9;font-weight:900">✨ NEW</button>
+<button class="dropItem" onclick="closeAdminMenu();KE70.openView()" style="background:#F3E5F5;font-weight:900">🗂️ CUSTOMER VIEW</button>
 <button class="dropItem" onclick="closeAdminMenu();KE69.openPage()" style="background:#E3F2FD;font-weight:900">🔁 DB ⇄ SHEET SYNC</button>
 <button class="dropItem" onclick="toggleSettingSubmenu(event)">⚙️ SETTING ▾</button>
 <div id="settingSubmenu" style="display:none;background:#F2F4F2;border-radius:10px;padding:6px;margin:4px 0">
@@ -344,6 +345,7 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <button onclick="openAddOrder()" style="flex:1;background:#FF7A00;color:#fff;border:none;border-radius:10px;padding:13px 6px;font-size:15px;font-weight:900">🛒 ADD ORDER</button>
 <button onclick="showTab('history')" style="flex:1;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:11px 6px;font-size:15px;font-weight:900">📋 ORDER HISTORY</button>
 <button onclick="openCustomerList()" style="flex:1;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:11px 6px;font-size:15px;font-weight:900">👥 CUSTOMER LIST</button>
+<button onclick="KE70.openView()" style="flex:1;background:#fff;color:#6A1B9A;border:2px solid #6A1B9A;border-radius:10px;padding:11px 6px;font-size:15px;font-weight:900">🗂️ CUSTOMER VIEW</button>
 <button onclick="openSalesmanSync()" style="flex:1;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:11px 6px;font-size:15px;font-weight:900">🔄 SYNC</button>
 <button onclick="openSalesmanTravel()" style="flex:1;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:11px 6px;font-size:15px;font-weight:900">🚚 TRAVEL</button>
 <button onclick="openChangePassword()" style="flex:1;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:11px 6px;font-size:15px;font-weight:900">🔑 PASSWORD</button>
@@ -368,6 +370,8 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
     <p style="font-size:13px;color:#888;margin-bottom:16px">Fill Shop Details - fields marked * are required</p>
     <label style="font-size:14px;font-weight:700">Shop Name *</label>
     <input id="asShopName" class="inp" placeholder="Shop Name *" oninput="checkAddShopForm()" style="margin-top:6px">
+    <label style="font-size:14px;font-weight:700">Customer Type</label>
+    <select id="asType" class="inp" style="margin-top:6px"><option value="">-- Type chuno --</option><option value="WS">WS (Wholesale)</option><option value="RETAIL" selected>RETAIL</option><option value="SUPPLIER">SUPPLIER</option></select>
     <label style="font-size:14px;font-weight:700">Mobile Number *</label>
     <input id="asMobile" class="inp" placeholder="Mobile Number * (10 digit)" inputmode="numeric" maxlength="10" oninput="checkAddShopForm()" style="margin-top:6px">
     <label style="font-size:14px;font-weight:700">Address 1 *</label>
@@ -6273,7 +6277,7 @@ window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.tex
 <script>
 (function(){
 'use strict';
-var SCHEMA = {"orders":{"key":["order_no"],"cols":[["id","n"],["order_no","t"],["dt","t"],["order_date","t"],["order_time","t"],["shop","t"],["mobile","t"],["items","t"],["total","n"],["units","n"],["salesman","t"],["paid","b"],["paid_amt","n"],["stage","t"],["status","t"],["delivery_status","t"],["cancel_return_reason","t"],["driver","t"],["helper","t"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["created_at","t"],["balance","n"],["pay_type","t"],["updated_at","t"]]},"order_items":{"key":["order_no","line_no"],"cols":[["id","n"],["order_no","t"],["line_no","n"],["product","t"],["unit_label","t"],["cases","n"],["case_qty","n"],["loose_units","n"],["total_units","n"],["rate","n"],["catalog_rate","n"],["scheme","t"],["amount","n"],["created_at","t"]]},"customers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["addr","t"],["address","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"]]},"products":{"key":["name"],"cols":[["id","n"],["name","t"],["cat","t"],["brand","t"],["mrp","n"],["rate","n"],["case_qty","n"],["unit_label","t"],["hsn","t"],["barcode","t"],["gst_rate","n"],["pack_size","t"],["created_at","t"],["scheme","t"],["photo_url","t"],["active","b"]]},"payments":{"key":["pay_id"],"cols":[["id","n"],["order_no","t"],["shop","t"],["mobile","t"],["salesman","t"],["amount","n"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["cheque_no","t"],["cheque_bank","t"],["cheque_date","t"],["upi_txn_id","t"],["pay_date","t"],["pay_time","t"],["created_at","t"],["pay_id","t"]]},"salesman_travel":{"key":["id"],"cols":[["id","t"],["travel_date","t"],["salesman","t"],["salesman_id","t"],["start_time","t"],["start_lat","n"],["start_lng","n"],["start_km","n"],["end_time","t"],["end_lat","n"],["end_lng","n"],["end_km","n"],["distance_km","n"],["duration_min","n"],["note","t"],["status","t"],["created_at","t"],["updated_at","t"]]},"login":{"key":["role","name","login_time"],"cols":[["id","n"],["role","t"],["name","t"],["mobile","t"],["login_time","t"],["logout_time","t"],["duration_minutes","n"],["created_at","t"]]},"shops":{"key":["mobile"],"cols":[["id","n"],["shop_name","t"],["mobile","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["salesman","t"],["created_at","t"]]},"stock":{"key":["name"],"cols":[["id","n"],["name","t"],["qty","n"],["created_at","t"]]},"suppliers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["items","t"],["created_at","t"]]},"ke_pay_requests":{"key":["id"],"cols":[["id","n"],["mobile","t"],["shop","t"],["amount","n"],["upi_txn_id","t"],["status","t"],["created_at","t"],["decided_at","t"],["decided_by","t"],["alloc","t"]]}};
+var SCHEMA = {"orders":{"key":["order_no"],"cols":[["id","n"],["order_no","t"],["dt","t"],["order_date","t"],["order_time","t"],["shop","t"],["mobile","t"],["items","t"],["total","n"],["units","n"],["salesman","t"],["paid","b"],["paid_amt","n"],["stage","t"],["status","t"],["delivery_status","t"],["cancel_return_reason","t"],["driver","t"],["helper","t"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["created_at","t"],["balance","n"],["pay_type","t"],["updated_at","t"]]},"order_items":{"key":["order_no","line_no"],"cols":[["id","n"],["order_no","t"],["line_no","n"],["product","t"],["unit_label","t"],["cases","n"],["case_qty","n"],["loose_units","n"],["total_units","n"],["rate","n"],["catalog_rate","n"],["scheme","t"],["amount","n"],["created_at","t"]]},"customers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["addr","t"],["address","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"],["cust_type","t"]]},"products":{"key":["name"],"cols":[["id","n"],["name","t"],["cat","t"],["brand","t"],["mrp","n"],["rate","n"],["case_qty","n"],["unit_label","t"],["hsn","t"],["barcode","t"],["gst_rate","n"],["pack_size","t"],["created_at","t"],["scheme","t"],["photo_url","t"],["active","b"]]},"payments":{"key":["pay_id"],"cols":[["id","n"],["order_no","t"],["shop","t"],["mobile","t"],["salesman","t"],["amount","n"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["cheque_no","t"],["cheque_bank","t"],["cheque_date","t"],["upi_txn_id","t"],["pay_date","t"],["pay_time","t"],["created_at","t"],["pay_id","t"]]},"salesman_travel":{"key":["id"],"cols":[["id","t"],["travel_date","t"],["salesman","t"],["salesman_id","t"],["start_time","t"],["start_lat","n"],["start_lng","n"],["start_km","n"],["end_time","t"],["end_lat","n"],["end_lng","n"],["end_km","n"],["distance_km","n"],["duration_min","n"],["note","t"],["status","t"],["created_at","t"],["updated_at","t"]]},"login":{"key":["role","name","login_time"],"cols":[["id","n"],["role","t"],["name","t"],["mobile","t"],["login_time","t"],["logout_time","t"],["duration_minutes","n"],["created_at","t"]]},"shops":{"key":["mobile"],"cols":[["id","n"],["shop_name","t"],["mobile","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["salesman","t"],["created_at","t"],["cust_type","t"]]},"stock":{"key":["name"],"cols":[["id","n"],["name","t"],["qty","n"],["created_at","t"]]},"suppliers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["items","t"],["created_at","t"]]},"ke_pay_requests":{"key":["id"],"cols":[["id","n"],["mobile","t"],["shop","t"],["amount","n"],["upi_txn_id","t"],["status","t"],["created_at","t"],["decided_at","t"],["decided_by","t"],["alloc","t"]]}};
 var GSK='kalyan_gs_url_v2', QK='ke69_gsq', DQ='ke69_dbq', PK='ke69_pend', CK='ke69_created', AK='ke69_autosync';
 function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
 function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
@@ -6359,12 +6363,18 @@ function itemRows(o){
       catalog_rate:(l.orig==null?null:r2(l.orig)),scheme:l.scheme||'',amount:r2(tu*(+l.rate||0))};
   });
 }
+function nz(v){ return (v===undefined||v===null||v==='')?undefined:v; }
 function customerRow(c){
-  return clean({mobile:String(c.mobile||''),name:c.name||c.shopName||'',addr:c.addr||c.address||'',address:c.addr||c.address||'',gst:c.gst||'',
-    address1:c.address1,address2:c.address2,landmark:c.landmark,location:c.location,beat:c.beat,district:c.district,state:c.state});
+  var m=String(c.mobile||''), tg=(J('kalyan_custtags_v1',{})[m])||{}, sh={};
+  try{ J('kalyan_shops_v1',[]).forEach(function(s){ if(String(s.mobile)===m) sh=s; }); }catch(e){}
+  var pk=function(a,b){ return nz(a)!==undefined?a:nz(b); };
+  return clean({mobile:m,name:c.name||c.shopName||sh.shopName||'',addr:c.addr||c.address||'',address:c.addr||c.address||'',gst:c.gst||'',
+    address1:pk(c.address1,sh.address1),address2:pk(c.address2,sh.address2),landmark:pk(c.landmark,sh.landmark),location:pk(tg.area,pk(c.location,sh.location)),
+    beat:pk(tg.beat,pk(c.beat,sh.beat)),district:pk(c.district,sh.district),state:pk(c.state,sh.state),cust_type:pk(tg.type,sh.type)});
 }
 function shopRow(s){
-  return clean({shop_name:s.shopName||s.name||'',mobile:String(s.mobile||''),address1:s.address1,address2:s.address2,landmark:s.landmark,location:s.location,beat:s.beat,district:s.district,state:s.state,salesman:s.salesman});
+  var m=String(s.mobile||''), tg=(J('kalyan_custtags_v1',{})[m])||{};
+  return clean({shop_name:s.shopName||s.name||'',mobile:m,address1:s.address1,address2:s.address2,landmark:s.landmark,location:nz(tg.area)||s.location,beat:nz(tg.beat)||s.beat,district:s.district,state:s.state,salesman:s.salesman,cust_type:nz(tg.type)||nz(s.type)});
 }
 function productRow(p){
   return {name:p.name||'',cat:p.cat||p.category||'',mrp:num(p.mrp),rate:num(p.rate),case_qty:num(p.caseQty||p.case_qty),unit_label:p.unitLabel||p.unit_label||'UNIT',hsn:p.hsn||'',scheme:p.scheme||'',photo_url:p.img||p.photo_url||'',active:p.active!==false};
@@ -6538,7 +6548,7 @@ var KE69={
     logp('📱 '+n+' order, '+cust.length+' customer, '+shops.length+' shop, '+sup.length+' supplier, '+stk.length+' stock, '+cp.length+' product, '+tr.length+' travel Database + Sheet ko bheje.\n1 minute baad CHECK KARO dabao.');
   },
   /* test/internal */
-  _map:{orderRowDb:orderRowDb,orderBase:orderBase,itemRows:itemRows,customerRow:customerRow,productRow:productRow,paymentRow:paymentRow,travelRow:travelRow,dtParts:dtParts},
+  _map:{sheetQueue:sheetQueue,dbQueue:dbQueue,orderRowDb:orderRowDb,orderBase:orderBase,itemRows:itemRows,customerRow:customerRow,productRow:productRow,paymentRow:paymentRow,travelRow:travelRow,dtParts:dtParts},
   _flush:function(){ flushSheet(); flushDb(); retryPending(); }
 };
 window.KE69=KE69;
@@ -6554,6 +6564,180 @@ setTimeout(KE69._flush,4000);
 /* admin ke liye: 12 ghante me ek baar Database -> Sheet (ids aur purana data bhi sheet me aa jaye) */
 setTimeout(function(){ try{ var r=J('kalyan_role_v1',null); var last=parseInt(localStorage.getItem(AK)||'0',10); if(r&&r.role==='admin'&&Date.now()-last>12*3600*1000) KE69.dbToSheet(true); }catch(e){} },12000);
 try{ setTimeout(function(){ if(document.getElementById('dbSaleAmt')) window.renderNewDash(); },1500); }catch(e){}
+})();
+</script>
+<!-- ===== VER70: Customer type (WS / RETAIL / SUPPLIER) + CUSTOMER VIEW (beat / area / type wise) ===== -->
+<div id="customerViewPage" style="display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh">
+  <h2 style="color:#1A8A3A;margin:6px 0 4px">🗂️ CUSTOMER VIEW</h2>
+  <div id="cvSummary" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px"></div>
+  <input id="cvSearch" class="inp" placeholder="Search... naam ya mobile" oninput="KE70.render()">
+  <div style="display:flex;gap:6px;margin-top:8px">
+    <select id="cvType" class="inp" onchange="KE70.render()" style="flex:1;margin:0"></select>
+    <select id="cvBeat" class="inp" onchange="KE70.render()" style="flex:1;margin:0"></select>
+    <select id="cvArea" class="inp" onchange="KE70.render()" style="flex:1;margin:0"></select>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:8px">
+    <button type="button" id="cvG_beat" onclick="KE70.group('beat')" class="cvG">📍 BEAT WISE</button>
+    <button type="button" id="cvG_area" onclick="KE70.group('area')" class="cvG">🏘️ AREA WISE</button>
+    <button type="button" id="cvG_type" onclick="KE70.group('type')" class="cvG">🏷️ TYPE WISE</button>
+  </div>
+  <div id="cvCount" style="font-size:14px;font-weight:900;color:#1A8A3A;margin:10px 0 6px"></div>
+  <div id="cvList"></div>
+  <div style="background:#fff;border-radius:12px;padding:10px;margin-top:12px">
+    <div style="font-size:13px;font-weight:900;margin-bottom:6px">⚡ Upar dikh rahe sab customers ka type ek saath set karo</div>
+    <div style="display:flex;gap:6px"><select id="cvBulk" class="inp" style="flex:1;margin:0"><option value="WS">WS</option><option value="RETAIL">RETAIL</option><option value="SUPPLIER">SUPPLIER</option></select>
+    <button type="button" onclick="KE70.bulk()" style="flex:1;background:#FF7A00;color:#fff;border:0;border-radius:10px;font-weight:900;font-size:14px">SET KARO</button></div>
+  </div>
+  <button type="button" onclick="KE70.refreshCloud(true)" style="width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:#1565C0;color:#fff;font-size:15px;font-weight:900">🔄 CLOUD SE TYPE / BEAT LAO</button>
+  <button type="button" onclick="KE70.back()" style="width:100%;margin-top:8px;padding:14px;border:2px solid #1A8A3A;border-radius:12px;background:#fff;color:#1A8A3A;font-size:16px;font-weight:900">← BACK</button>
+</div>
+<style>.cvG{flex:1;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:10px 2px;font-size:12px;font-weight:900}.cvG.on{background:#1A8A3A;color:#fff}
+.cvRow{background:#fff;border-radius:12px;padding:10px;margin-bottom:8px;border-left:5px solid #bbb}.cvBadge{display:inline-block;border-radius:8px;padding:2px 8px;font-size:11px;font-weight:900;color:#fff}
+.cvHead{background:#E8F5E9;border-radius:10px;padding:8px 10px;margin:12px 0 6px;font-weight:900;color:#1A8A3A;font-size:14px}</style>
+
+<div id="custTagPage" style="display:none;padding:12px;background:#F2F4F2;min-height:100vh">
+  <div style="background:#fff;border-radius:16px;padding:18px">
+    <h2 style="color:#1A8A3A;font-size:21px;margin-bottom:4px">🏷️ Customer Type / Beat / Area</h2>
+    <div id="ctName" style="font-size:16px;font-weight:900;margin:6px 0 12px"></div>
+    <label style="font-size:14px;font-weight:700">Customer Type</label>
+    <select id="ctType" class="inp" style="margin-top:6px"><option value="">-- Type chuno --</option><option value="WS">WS (Wholesale)</option><option value="RETAIL">RETAIL</option><option value="SUPPLIER">SUPPLIER</option></select>
+    <label style="font-size:14px;font-weight:700">Beat</label>
+    <input id="ctBeat" class="inp" list="ctBeatList" placeholder="Beat" style="margin-top:6px"><datalist id="ctBeatList"></datalist>
+    <label style="font-size:14px;font-weight:700">Area</label>
+    <input id="ctArea" class="inp" list="ctAreaList" placeholder="Area / Location" style="margin-top:6px"><datalist id="ctAreaList"></datalist>
+    <button type="button" onclick="KE70.saveTag()" style="width:100%;background:#1A8A3A;color:#fff;border:0;padding:15px;border-radius:12px;font-size:17px;font-weight:900;margin-top:6px">✅ SAVE</button>
+    <button type="button" onclick="KE70.openView()" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;padding:14px;border-radius:12px;font-size:16px;font-weight:700;margin-top:10px">✖ BACK</button>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+var TK='kalyan_custtags_v1', CC='kalyan_custcloud_v1', V={group:'beat'};
+var TYPES={WS:{l:'WS',c:'#6A1B9A'},RETAIL:{l:'RETAIL',c:'#1565C0'},SUPPLIER:{l:'SUPPLIER',c:'#E65100'}};
+function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function $(id){ return document.getElementById(id); }
+function normType(t){ t=String(t||'').toUpperCase().replace(/[^A-Z]/g,''); if(t==='WS'||t==='WHOLESALE') return 'WS'; if(t==='RETAIL'||t==='RETAILER') return 'RETAIL'; if(t==='SUPPLIER'||t==='SUPPLIAR') return 'SUPPLIER'; return ''; }
+function NB(){ return '(Beat nahi)'; } function NA(){ return '(Area nahi)'; } function NT(){ return 'Bina type'; }
+
+/* ---- customers ka ek model: customer list + shop details + cloud + tags ---- */
+function model(){
+  var map={}, tg=J(TK,{}), cc=J(CC,{});
+  try{ getAllCustomers().forEach(function(c){ map[c.mobile]={name:c.name,mobile:c.mobile,beat:'',area:'',type:'',district:c.district||'',src:'c'}; }); }catch(e){}
+  J('kalyan_shops_v1',[]).forEach(function(s){ var m=String(s.mobile||''); if(!m) return; var r=map[m]||(map[m]={name:s.shopName||s.name||'',mobile:m,src:'c'});
+    r.beat=s.beat||r.beat||''; r.area=s.location||s.landmark||r.area||''; r.type=normType(s.type)||r.type||''; r.district=s.district||r.district||''; });
+  Object.keys(cc).forEach(function(m){ var r=map[m]; if(!r) return; var x=cc[m]; r.beat=r.beat||x.beat||''; r.area=r.area||x.location||''; r.type=r.type||normType(x.cust_type); });
+  Object.keys(tg).forEach(function(m){ var r=map[m]; if(!r) return; var x=tg[m]; if(x.beat) r.beat=x.beat; if(x.area) r.area=x.area; if(normType(x.type)) r.type=normType(x.type); });
+  var out=Object.keys(map).map(function(k){ return map[k]; });
+  J('kalyan_suppliers_v1',[]).forEach(function(s,i){ if(!s||!s.name) return; out.push({name:s.name,mobile:String(s.mobile||''),beat:'',area:'',type:'SUPPLIER',src:'s',items:s.items||''}); });
+  out.sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); });
+  return out;
+}
+function uniq(a){ var s={}; a.forEach(function(x){ if(x) s[x]=1; }); return Object.keys(s).sort(function(a,b){return a.localeCompare(b);}); }
+function opts(sel,first,vals,extra){ var cur=sel.value; var h='<option value="ALL">'+first+'</option>'+vals.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join('')+extra; sel.innerHTML=h; if(cur&&sel.querySelector('option[value="'+cur.replace(/"/g,'\\"')+'"]')) sel.value=cur; }
+
+function render(){
+  var all=model();
+  var cnt={WS:0,RETAIL:0,SUPPLIER:0,NONE:0}; all.forEach(function(r){ cnt[r.type||'NONE']++; });
+  $('cvSummary').innerHTML=[['Total',all.length,'#1A8A3A'],['WS',cnt.WS,TYPES.WS.c],['RETAIL',cnt.RETAIL,TYPES.RETAIL.c],['SUPPLIER',cnt.SUPPLIER,TYPES.SUPPLIER.c],[NT(),cnt.NONE,'#777']].map(function(x){ return '<span class="cvBadge" style="background:'+x[2]+';font-size:12px;padding:5px 10px">'+x[0]+': '+x[1]+'</span>'; }).join('');
+  opts($('cvType'),'🏷️ Sab Type',['WS','RETAIL','SUPPLIER'],'<option value="NONE">'+NT()+'</option>');
+  opts($('cvBeat'),'📍 Sab Beat',uniq(all.map(function(r){return r.beat;})),'<option value="NONE">'+NB()+'</option>');
+  opts($('cvArea'),'🏘️ Sab Area',uniq(all.map(function(r){return r.area;})),'<option value="NONE">'+NA()+'</option>');
+  var q=($('cvSearch').value||'').toLowerCase().trim(), ft=$('cvType').value, fb=$('cvBeat').value, fa=$('cvArea').value;
+  var list=all.filter(function(r){
+    if(q && (r.name+' '+r.mobile).toLowerCase().indexOf(q)<0) return false;
+    if(ft!=='ALL' && (ft==='NONE'?!!r.type:r.type!==ft)) return false;
+    if(fb!=='ALL' && (fb==='NONE'?!!r.beat:r.beat!==fb)) return false;
+    if(fa!=='ALL' && (fa==='NONE'?!!r.area:r.area!==fa)) return false;
+    return true;
+  });
+  window.__cvFiltered=list;
+  ['beat','area','type'].forEach(function(g){ var b=$('cvG_'+g); if(b) b.className='cvG'+(V.group===g?' on':''); });
+  $('cvCount').textContent='Dikh rahe: '+list.length+' / '+all.length;
+  var keyOf=function(r){ return V.group==='beat'?(r.beat||NB()):V.group==='area'?(r.area||NA()):(r.type?TYPES[r.type].l:NT()); };
+  var groups={}; list.forEach(function(r){ var k=keyOf(r); (groups[k]=groups[k]||[]).push(r); });
+  var keys=Object.keys(groups).sort(function(a,b){ var na=a.charAt(0)==='('||a===NT(), nb=b.charAt(0)==='('||b===NT(); if(na!==nb) return na?1:-1; return a.localeCompare(b); });
+  var icon=V.group==='beat'?'📍':V.group==='area'?'🏘️':'🏷️', h='';
+  keys.forEach(function(k){
+    h+='<div class="cvHead">'+icon+' '+esc(k)+' — '+groups[k].length+' customer</div>';
+    groups[k].forEach(function(r){
+      var t=r.type?TYPES[r.type]:null;
+      h+='<div class="cvRow" style="border-left-color:'+(t?t.c:'#bbb')+'"><div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:15px">'+esc(r.name)+'</b>'+
+        '<span class="cvBadge" style="background:'+(t?t.c:'#999')+'">'+(t?t.l:NT())+'</span></div>'+
+        '<div style="font-size:13px;color:#555;margin-top:2px">'+(r.mobile?'📱 '+esc(r.mobile):'')+(r.beat?' • 📍 '+esc(r.beat):'')+(r.area?' • 🏘️ '+esc(r.area):'')+(r.items?' • '+esc(r.items):'')+'</div>'+
+        '<div style="display:flex;gap:6px;margin-top:6px">'+(r.mobile?'<a href="tel:'+esc(r.mobile)+'" style="flex:1;text-align:center;background:#E8F5E9;color:#1A8A3A;border-radius:8px;padding:8px;font-weight:900;text-decoration:none;font-size:13px">📞 CALL</a>':'')+
+        (r.src==='c'?'<button type="button" data-m="'+esc(r.mobile)+'" onclick="KE70.edit(this.getAttribute(\'data-m\'))" style="flex:1;background:#FFF3E0;color:#E65100;border:0;border-radius:8px;padding:8px;font-weight:900;font-size:13px">✏️ TYPE / BEAT / AREA</button>':'')+'</div></div>';
+    });
+  });
+  $('cvList').innerHTML=h||'<div style="text-align:center;color:#888;padding:20px">Koi customer nahi mila</div>';
+}
+
+/* ---- DB + Sheet dono me bhejna (customers table: cust_type, beat, location) ---- */
+function pushTag(m,name,t,b,a){
+  var row={mobile:m,name:name||'',cust_type:t||'',beat:b||'',location:a||''};
+  try{ var M=window.KE69&&window.KE69._map; if(M){ M.sheetQueue('customers',[row]); M.dbQueue('customers','mobile',[row]); } }catch(e){ console.warn('VER70 push',e); }
+}
+function setTag(m,t,b,a){
+  var tg=J(TK,{}); tg[m]={type:t||'',beat:b||'',area:a||''}; S(TK,tg);
+  var sh=J('kalyan_shops_v1',[]), ch=false; sh.forEach(function(s){ if(String(s.mobile)===m){ s.type=t||s.type||''; if(b) s.beat=b; if(a) s.location=a; ch=true; } }); if(ch) S('kalyan_shops_v1',sh);
+}
+var cur='';
+var KE70={
+  group:function(g){ V.group=g; render(); },
+  render:render,
+  openView:function(){
+    try{ hideMainPagesForDetail(); }catch(e){}
+    try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(e){ e.style.display='none'; }); }catch(e){}
+    ['customerListPage','addShopPage','shopInfoPage','sheetSyncPage','custTagPage','historyPage','adminPage','vasuliPage','stockPage','reportPage','deliveryPage'].forEach(function(id){ var el=$(id); if(el){ try{ el.classList.remove('show'); }catch(e){} el.style.display='none'; } });
+    $('customerViewPage').style.display='block'; window.scrollTo(0,0); render(); KE70.refreshCloud(false);
+  },
+  back:function(){ var r=null; try{ r=getRole(); }catch(e){} $('customerViewPage').style.display='none'; showTab(r&&r.role==='admin'?'admin':'order'); },
+  edit:function(m){
+    var r=model().filter(function(x){ return x.mobile===m&&x.src==='c'; })[0]; if(!r) return; cur=m;
+    $('ctName').textContent=r.name+' • '+m; $('ctType').value=r.type||''; $('ctBeat').value=r.beat||''; $('ctArea').value=r.area||'';
+    var all=model(); $('ctBeatList').innerHTML=uniq(all.map(function(x){return x.beat;})).map(function(v){return '<option value="'+esc(v)+'">';}).join('');
+    $('ctAreaList').innerHTML=uniq(all.map(function(x){return x.area;})).map(function(v){return '<option value="'+esc(v)+'">';}).join('');
+    $('customerViewPage').style.display='none'; $('custTagPage').style.display='block'; window.scrollTo(0,0);
+  },
+  saveTag:function(){
+    if(!cur) return; var r=model().filter(function(x){ return x.mobile===cur&&x.src==='c'; })[0]; var t=normType($('ctType').value), b=($('ctBeat').value||'').trim(), a=($('ctArea').value||'').trim();
+    setTag(cur,t,b,a); pushTag(cur,r?r.name:'',t,b,a); cur=''; KE70.openView();
+  },
+  bulk:function(){
+    var list=(window.__cvFiltered||[]).filter(function(r){ return r.src==='c'; }); var t=$('cvBulk').value;
+    if(!list.length){ alert('Koi customer nahi hai'); return; }
+    if(!confirm(list.length+' customers ko '+t+' banana hai?')) return;
+    var tg=J(TK,{}); list.forEach(function(r){ var o=tg[r.mobile]||{}; setTag(r.mobile,t,o.beat||r.beat,o.area||r.area); pushTag(r.mobile,r.name,t,r.beat,r.area); });
+    render();
+  },
+  refreshCloud:function(show){
+    var sb=null; try{ sb=getSB(); }catch(e){} if(!sb||navigator.onLine===false){ if(show) alert('Internet / database connect nahi'); return; }
+    fetch(sb.url+'/rest/v1/customers?select=mobile,beat,location,cust_type&limit=5000',{headers:{apikey:sb.key,Authorization:'Bearer '+sb.key}}).then(function(r){ return r.ok?r.json():[]; }).then(function(rows){
+      var cc={}; rows.forEach(function(x){ if(x.beat||x.location||x.cust_type) cc[x.mobile]={beat:x.beat||'',location:x.location||'',cust_type:x.cust_type||''}; }); S(CC,cc);
+      if($('customerViewPage').style.display==='block') render(); if(show) alert('✅ Cloud se '+Object.keys(cc).length+' customers ka type/beat aaya');
+    }).catch(function(){ if(show) alert('Cloud se nahi aaya'); });
+  },
+  _model:model
+};
+window.KE70=KE70;
+
+/* ---- Add / Edit Shop form me Customer Type ---- */
+function typeSel(){ return $('asType'); }
+function setFormType(){ var s=typeSel(); if(!s) return; var m=(window.KE&&KE._editingShopMobile)||''; var t='RETAIL'; if(m){ var r=model().filter(function(x){return x.mobile===m&&x.src==='c';})[0]; t=(r&&r.type)||''; } s.value=t; }
+['openAddShopPage','editCustomer'].forEach(function(fn){ var o=window[fn]; if(typeof o==='function'){ window[fn]=function(){ var r=o.apply(this,arguments); setTimeout(setFormType,60); return r; }; } });
+var oSave=window.saveAddShop;
+if(typeof oSave==='function'){
+  window.saveAddShop=function(){
+    var g=function(id){ var e=$(id); return e?(e.value||'').trim():''; };
+    var m=g('asMobile').replace(/[^0-9]/g,''), t=normType(g('asType')), b=g('asBeat'), a=g('asLocation'), n=g('asShopName');
+    var r=oSave.apply(this,arguments);
+    try{ var p=$('addShopPage'); if(m && p && p.style.display==='none'){ setTag(m,t,b,a); pushTag(m,n,t,b,a); } }catch(e){ console.warn('VER70 save',e); }
+    return r;
+  };
+}
+/* showTab chalte hi ye pages band */
+(function(){ var st=window.showTab; if(typeof st==='function'){ window.showTab=function(){ ['customerViewPage','custTagPage'].forEach(function(id){ var p=$(id); if(p) p.style.display='none'; }); return st.apply(this,arguments); }; } })();
 })();
 </script>
 </body>
