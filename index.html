@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- KE_x5f_VER73: AUTO CORRECT + SUGGEST (naam/address/beat/area + product search) -->
 <!-- KE_x5f_VER72: Add Shop ka poora address database me jata hai + customers/shops me pincode, city, area, village columns -->
 <!-- KE_x5f_VER71: FIX isAdmin / menuAdd / backupRestoreStart (function test) -->
 <!-- KE_x5f_VER66_SUPABASE_CONNECTED: Order items - ek order ke har product ki alag row (Supabase order_items) -->
@@ -7009,6 +7010,155 @@ if(typeof oSave==='function'){
   else bind();
   // re-bind when pages open (elements may be in hidden sections already in DOM)
   setInterval(bind, 2000);
+})();
+</script>
+<script>
+/* KE_x5f_VER73: AUTO CORRECT + SUGGEST
+   1) Shop/Customer naam + address: blur pe spelling theek (WAPAS button se undo), type karte waqt suggestion chips
+   2) Beat / Area / City / Village / District / State: pehle se bhare naam suggest
+   3) Product search: galat spelling pe bhi milte-julte product dikhte hain */
+(function(){
+  if(window.KE73) return;
+  function LS(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+  function norm(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/ph/g,'f').replace(/ck/g,'k').replace(/c/g,'k').replace(/w/g,'v').replace(/z/g,'j').replace(/(.)\1+/g,'$1').replace(/\s+/g,' ').trim(); }
+  function lev(a,b){
+    if(a===b) return 0; var al=a.length, bl=b.length; if(!al) return bl; if(!bl) return al;
+    var p=[],i,j; for(j=0;j<=bl;j++) p[j]=j;
+    for(i=1;i<=al;i++){ var c=[i]; for(j=1;j<=bl;j++){ c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1)); } p=c; }
+    return p[bl];
+  }
+  var DICT_LIST=['Road','Nagar','Colony','Gali','Mohalla','Bazar','Chowk','Market','Store','Stores','General','Kirana','Enterprises','Enterprise','Traders','Trading','Mandir','Masjid','Sector','Village','Opposite','Behind','Station','Hospital','School','Complex','Plaza','Medical','Cloth','House','Gate','Bypass','Highway','Circle','Phase','Street','Lane','Tower','Stand','Tehsil','Mandi','Ganj','Pura','Kalan','Khurd','Agency','Distributors','Wholesale','Provision','Departmental','Mart','Centre','Center','Garden','Vihar','Puram'];
+  var DICT={}; DICT_LIST.forEach(function(w){ DICT[w.toLowerCase()]=w; });
+  var TYPO_ALL={stor:'Store',stors:'Store',genral:'General',genrel:'General',jeneral:'General',generel:'General',enterprize:'Enterprises',enterprizes:'Enterprises',entreprises:'Enterprises',enterprices:'Enterprises',tradars:'Traders',traders:'Traders',kirna:'Kirana',kirana:'Kirana',hospitel:'Hospital',hospitl:'Hospital',skool:'School',scool:'School',complax:'Complex',sectar:'Sector',markit:'Market',maarket:'Market',bajar:'Bazar',bazzar:'Bazar',bazaar:'Bazar',baazar:'Bazar',chauk:'Chowk',chok:'Chowk',stashan:'Station',staion:'Station',bypas:'Bypass',higway:'Highway',highwai:'Highway',nr:'Near'};
+  var TYPO_ADDR={rod:'Road',raod:'Road',roed:'Road',colany:'Colony',coloni:'Colony',colonie:'Colony',nagr:'Nagar',nager:'Nagar',nagarr:'Nagar',mohala:'Mohalla',mohalaa:'Mohalla',muhalla:'Mohalla',mohlla:'Mohalla',mohalle:'Mohalla',gali:'Gali',galli:'Gali'};
+  var STATES=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu And Kashmir','Ladakh','Chandigarh','Puducherry'];
+  var KIND={asShopName:'name',cuName:'name',gateShop:'name',spName:'name',smName:'person',asAddr1:'addr',asAddr2:'addr',cuAddr:'addr',asLandmark:'landmark',asLocation:'area',asArea:'area',ctArea:'area',asBeat:'beat',ctBeat:'beat',asCity:'city',asVillage:'village',asDistrict:'district',asState:'state'};
+  var _pc=null,_pt=0;
+  function pools(){
+    if(_pc && Date.now()-_pt<4000) return _pc;
+    var P={name:new Map(),addr:new Map(),landmark:new Map(),area:new Map(),beat:new Map(),city:new Map(),village:new Map(),district:new Map(),state:new Map()};
+    function add(k,v,sub){ v=String(v==null?'':v).replace(/\s+/g,' ').trim(); if(!v||v.length<2||/^[0-9\s\/\-.,]+$/.test(v)) return; var key=v.toLowerCase(), m=P[k], o=m.get(key); if(o){ o.c++; if(sub&&!o.sub) o.sub=sub; } else m.set(key,{v:v,c:1,sub:sub||''}); }
+    LS('kalyan_shops_v1',[]).forEach(function(s){ add('name',s.shopName||s.name,s.mobile); add('addr',s.address1); add('addr',s.address2); add('landmark',s.landmark); add('area',s.location); add('area',s.area); add('beat',s.beat); add('city',s.city); add('village',s.village); add('district',s.district); add('state',s.state); });
+    LS('kalyan_customers_v1',[]).forEach(function(c){ add('name',c.name||c.shopName,c.mobile); add('beat',c.beat); add('area',c.location); add('area',c.area); add('city',c.city); add('district',c.district); add('state',c.state); });
+    var tg=LS('kalyan_custtags_v1',{}); Object.keys(tg).forEach(function(m){ var t=tg[m]||{}; add('beat',t.beat); add('area',t.area); });
+    STATES.forEach(function(s){ add('state',s); });
+    var V=new Map();
+    Object.keys(P).forEach(function(k){ P[k].forEach(function(o){ o.v.toLowerCase().split(/[^a-z]+/).forEach(function(w){ if(w.length<3) return; var e=V.get(w); if(e) e.c++; else V.set(w,{c:1,d:w.charAt(0).toUpperCase()+w.slice(1)}); }); }); });
+    P._vocab=V; _pc=P; _pt=Date.now(); return P;
+  }
+  function nearDict(lw){
+    var best=null,bd=9,tie=false,lim=lw.length>=9?2:1;
+    DICT_LIST.forEach(function(d){ if(d.length<5) return; var dl=d.toLowerCase(); if(dl.charAt(0)!==lw.charAt(0)||Math.abs(dl.length-lw.length)>1) return; var x=lev(lw,dl); if(x>0&&x<=lim){ if(x<bd){ bd=x; best=d; tie=false; } else if(x===bd&&d!==best) tie=true; } });
+    return tie?null:best;
+  }
+  function nearVocab(lw,V){
+    var best=null,bd=9,tie=false,lim=lw.length>=9?2:1;
+    V.forEach(function(o,w){ if(o.c<2||w.charAt(0)!==lw.charAt(0)||Math.abs(w.length-lw.length)>1||w.length<5) return; var x=lev(lw,w); if(x>0&&x<=lim){ if(x<bd){ bd=x; best=o.d; tie=false; } else if(x===bd&&o.d!==best) tie=true; } });
+    return tie?null:best;
+  }
+  function fixText(kind,text){
+    var changes=[], V=pools()._vocab;
+    var out=String(text||'').replace(/\s+/g,' ').replace(/\s*,\s*/g,', ').replace(/(,\s*){2,}/g,', ').replace(/^[,\s.]+|[,\s]+$/g,'');
+    out=out.split(' ').map(function(tok){
+      var m=tok.match(/^([^A-Za-z]*)([A-Za-z]+)([^A-Za-z]*)$/); if(!m) return tok;
+      var pre=m[1],w=m[2],post=m[3],lw=w.toLowerCase(),fix=null;
+      if(TYPO_ALL[lw]) fix=TYPO_ALL[lw];
+      else if(kind!=='name'&&kind!=='person'&&TYPO_ADDR[lw]) fix=TYPO_ADDR[lw];
+      else if(kind!=='person'&&lw.length>=5&&!DICT[lw]&&!(V.get(lw)&&V.get(lw).c>=1)){
+        fix=nearDict(lw); if(!fix&&kind!=='name') fix=nearVocab(lw,V);
+      }
+      if(fix&&fix.toLowerCase()!==lw){ changes.push([w,fix]); return pre+fix+post; }
+      return tok;
+    }).join(' ');
+    return {text:out,changes:changes};
+  }
+  function suggest(kind,q){
+    var pool=pools()[kind]; if(!pool) return [];
+    var nq=norm(q), arr=[];
+    if(!nq){ if(kind==='name'||kind==='addr'||kind==='landmark') return []; pool.forEach(function(o){ if(o.c>=1) arr.push({v:o.v,sub:o.sub,sc:o.c}); }); arr.sort(function(a,b){return b.sc-a.sc;}); return arr.slice(0,6); }
+    pool.forEach(function(o){
+      var nv=norm(o.v); if(!nv||o.v.toLowerCase()===String(q).trim().toLowerCase()) return; var sc=0;
+      if(nv.indexOf(nq)===0) sc=100; else if(nq.length>=2&&nv.indexOf(nq)>0) sc=70; else if(nq.length>=3&&lev(nv.slice(0,nq.length),nq)<=1) sc=60; else if(nq.length>=4&&lev(nv,nq)<=2) sc=50;
+      if(sc) arr.push({v:o.v,sub:o.sub,sc:sc+Math.min(o.c,9)});
+    });
+    arr.sort(function(a,b){return b.sc-a.sc;}); return arr.slice(0,5);
+  }
+  /* ---------- chips UI (inline, kisi screen ke upar overlap nahi) ---------- */
+  function box(el){ var b=el.nextElementSibling; if(b&&b.classList&&b.classList.contains('ke73sg')) return b; b=document.createElement('div'); b.className='ke73sg'; b.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px'; el.insertAdjacentElement('afterend',b); return b; }
+  function clearBox(el){ var b=el.nextElementSibling; if(b&&b.classList&&b.classList.contains('ke73sg')) b.remove(); }
+  function chip(txt,bg,fg,fn){ var c=document.createElement('button'); c.type='button'; c.textContent=txt; c.style.cssText='border:1px solid '+fg+';background:'+bg+';color:'+fg+';border-radius:16px;padding:6px 11px;font-size:14px;font-weight:700;cursor:pointer'; c.addEventListener('mousedown',function(e){ e.preventDefault(); }); c.addEventListener('click',fn); return c; }
+  function setVal(el,v){ el.value=v; el._ke73ign=v; try{ el.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} }
+  function showSuggest(el){
+    var kind=KIND[el.id]; if(!kind||kind==='person') return;
+    var s=suggest(kind,el.value||''); if(!s.length){ clearBox(el); return; }
+    var b=box(el); b.innerHTML='';
+    s.forEach(function(x){ b.appendChild(chip((kind==='name'?'🏪 ':'💡 ')+x.v+(x.sub?' · '+x.sub:''),'#E8F5E9','#1A8A3A',function(){ setVal(el,x.v); clearBox(el); })); });
+  }
+  function correct(el){
+    var kind=KIND[el.id]; if(!kind) return;
+    var orig=el.value||''; if(!orig.trim()||el._ke73ign===orig) return;
+    var r=fixText(kind,orig); if(r.text===orig) return;
+    el.value=r.text; el._ke73ign=r.text;
+    try{ el.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){}
+    if(r.changes.length){
+      var b=box(el); b.innerHTML='';
+      b.appendChild(chip('✏️ '+r.changes.map(function(c){return c[0]+' → '+c[1];}).join(', ')+'  ↩ WAPAS','#FFF3E0','#E65100',function(){ el.value=orig; el._ke73ign=orig; try{ el.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} clearBox(el); }));
+      setTimeout(function(){ var bb=el.nextElementSibling; if(bb&&bb.classList&&bb.classList.contains('ke73sg')&&bb.textContent.indexOf('WAPAS')>=0) bb.remove(); },8000);
+    }
+  }
+  function bind(){
+    Object.keys(KIND).forEach(function(id){
+      var el=document.getElementById(id); if(!el||el._ke73) return; el._ke73=1;
+      el.addEventListener('input',function(){ if(el._ke73ign!==el.value) showSuggest(el); });
+      el.addEventListener('focus',function(){ showSuggest(el); });
+      el.addEventListener('blur',function(){ correct(el); setTimeout(function(){ var bb=el.nextElementSibling; if(bb&&bb.classList&&bb.classList.contains('ke73sg')&&bb.textContent.indexOf('WAPAS')<0) bb.remove(); },250); });
+    });
+  }
+  /* ---------- Product search: galat spelling pe bhi milte-julte product ---------- */
+  function tolerance(n){ return n<=3?0:(n<=6?1:2); }
+  function wordMatch(qw,nameWords,joined){
+    var nq=norm(qw); if(!nq) return true; var tol=tolerance(nq.length);
+    if(nq.length>=3&&joined.indexOf(nq)>=0) return true;
+    for(var i=0;i<nameWords.length;i++){ var nw=nameWords[i]; if(!nw) continue; if(nw.indexOf(nq)===0) return true; if(tol&&lev(nw,nq)<=tol) return true; if(tol&&nq.length>=4&&lev(nw.slice(0,nq.length),nq)<=1) return true; }
+    return false;
+  }
+  function fuzzyProducts(){
+    var inp=document.getElementById('search'); if(!inp) return 0;
+    var raw=inp.value||'', q=raw.toLowerCase().trim(); if(!q) return 0;
+    var cards=[].slice.call(document.querySelectorAll('.card'));
+    if(cards.some(function(c){ return c.style.display!=='none'; })) return 0;
+    var cat=(window.KE&&window.KE.activeCat)||'ALL', qs=q.split(/\s+/).filter(Boolean), hits=[];
+    cards.forEach(function(c){
+      if(cat!=='ALL'&&(c.getAttribute('data-cat')||'').trim()!==cat) return;
+      var nm=((c.getAttribute('data-name')||'')+' '+(c.querySelector('h3')?c.querySelector('h3').innerText:'')).toLowerCase();
+      var words=nm.split(/[^a-z0-9]+/).filter(Boolean).map(norm), joined=norm(nm).replace(/ /g,'');
+      var got=qs.filter(function(w){ return wordMatch(w,words,joined); }).length;
+      if(got===qs.length) hits.push({c:c,s:got}); 
+    });
+    if(!hits.length) return 0;
+    hits.forEach(function(h){ h.c.style.display='block'; h.c.classList.add('hit'); });
+    document.querySelectorAll('.cat').forEach(function(ct){
+      var el=ct.nextElementSibling, any=false;
+      while(el&&!el.classList.contains('cat')){
+        if(el.classList.contains('card')&&el.style.display!=='none') any=true;
+        if(el.classList.contains('grid')){ var vis=false; el.querySelectorAll('.card').forEach(function(cc){ if(cc.style.display!=='none') vis=true; }); el.style.display=vis?'':'none'; if(vis) any=true; }
+        el=el.nextElementSibling;
+      }
+      ct.style.display=any?'':'none';
+    });
+    var info=document.getElementById('searchInfo');
+    if(info){
+      var names=[],seen={}; hits.forEach(function(h){ var n=(h.c.querySelector('h3')?h.c.querySelector('h3').innerText:h.c.getAttribute('data-name')||'').trim(); var k=n.toLowerCase(); if(n&&!seen[k]&&names.length<3){ seen[k]=1; names.push(n); } });
+      info.style.display='block'; info.innerHTML='🔍 "'+raw.replace(/</g,'&lt;')+'" exact nahi mila — <b>'+hits.length+'</b> milte-julte product dikha raha hoon. ';
+      names.forEach(function(n){ var b=document.createElement('button'); b.type='button'; b.textContent='💡 '+n; b.style.cssText='margin:4px 6px 0 0;border:1px solid #1A8A3A;background:#E8F5E9;color:#1A8A3A;border-radius:16px;padding:6px 11px;font-size:14px;font-weight:700;cursor:pointer'; b.addEventListener('click',function(){ inp.value=n; if(typeof window.filter==='function') window.filter(); }); info.appendChild(b); });
+    }
+    return hits.length;
+  }
+  var _f=window.filter;
+  if(typeof _f==='function'){ window.filter=function(){ var r=_f.apply(this,arguments); try{ fuzzyProducts(); }catch(e){ console.warn('VER73 fuzzy',e); } return r; }; }
+  window.KE73={norm:norm,lev:lev,fixText:fixText,suggest:suggest,fuzzyProducts:fuzzyProducts,bind:bind,pools:pools};
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind); else bind();
+  setInterval(bind,2000);
 })();
 </script>
 </body>
