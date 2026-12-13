@@ -1,5 +1,5 @@
 /**
- * KALYAN ENTERPRISES - Google Sheet <-> Supabase (VER76) - FIXED
+ * KALYAN ENTERPRISES - Google Sheet <-> Supabase (VER70) - FIXED
  * Har tab ka naam aur har column ka naam DATABASE ke table/column jaisa hi hai.
  *
  * SETUP (ek baar):
@@ -9,14 +9,7 @@
  * 3. Deploy > Manage deployments > pencil (Edit) > Version: New version > Execute as: Me,
  *    Who has access: Anyone > Deploy. (Purana URL wahi rahega - app me kuch badalna nahi.)
  *
- * FIXES in this version (VER76):
- * - NAYA: doGet action=rows (Sheet ka data app ko deta hai) - app ke UPDATE CENTER > DATABASE UPDATE ke liye
- * VER75 ke fixes:
- * - TAB NAME BUG: Google Sheets 'Orders' aur 'orders' ko ek hi naam maanta hai. Pehle setup() purane 'Orders',
- *   'Customers', 'Products', 'Payments' tab ko pehchan ke rename nahi karta tha, sirf upar ki header badal deta tha
- *   aur neeche purana data purane column order me reh jata tha (isliye mobile column me address, cust_type me date).
- *   Ab purane tabs pehle 'old_...' ban jate hain (data delete nahi hota) aur naye saaf tabs bante hain.
- * - Naye saaf tabs ke liye app me: Admin > Sheet Sync > DATABASE -> SHEET dabao.
+ * FIXES in this version:
  * - App version corrected to kalyan-ver70
  * - Text columns (mobile, order_no etc.) ALWAYS forced to plain text format (@)
  *   so Google Sheets never converts them to scientific notation / dates
@@ -124,19 +117,6 @@ var OLD_TABS = {
   // shops, stock, suppliers, ke_pay_requests ke liye purane naam nahi the
 };
 
-/* exact (case-sensitive) tab naam se dhundo - getSheetByName case ko ignore karta hai */
-function exact_(ss, name) {
-  var all = ss.getSheets();
-  for (var i = 0; i < all.length; i++) { if (all[i].getName() === name) return all[i]; }
-  return null;
-}
-
-function uniqueOld_(ss, base) {
-  var nm = 'old_' + base, n = 2;
-  while (ss.getSheetByName(nm)) { nm = 'old_' + base + '_' + n; n++; }
-  return nm;
-}
-
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o))
     .setMimeType(ContentService.MimeType.JSON);
@@ -149,16 +129,13 @@ function doGet(e) {
       setup();
       return json_({ok: true, action: 'setup'});
     }
-    if (p.action === 'rows' && SCHEMA[p.table]) {
-      return json_(rows_(p.table, parseInt(p.offset, 10) || 0, Math.min(parseInt(p.limit, 10) || 300, 500)));
-    }
     if (p.action === 'counts') {
       return json_({ok: true, counts: counts_()});
     }
     if (p.action === 'keys' && SCHEMA[p.table]) {
       return json_({ok: true, table: p.table, keys: keys_(p.table)});
     }
-    return json_({ok: true, app: 'kalyan-ver76', tables: Object.keys(SCHEMA)});
+    return json_({ok: true, app: 'kalyan-ver70', tables: Object.keys(SCHEMA)});
   } catch (err) {
     return json_({ok: false, error: String(err)});
   }
@@ -191,11 +168,12 @@ function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(SCHEMA).forEach(function(t) {
     var old = OLD_TABS[t];
-    // purana tab (jaise 'Orders', 'Customers', 'OrderItems') exact naam se dhundo.
-    // 'Orders' aur 'orders' Google Sheets me same naam hai, isliye pehle purane ko 'old_' bana do.
-    var o = old && exact_(ss, old);
-    if (o && old !== t) {
-      o.setName(uniqueOld_(ss, old));   // purana data safe rahega
+    var cur = ss.getSheetByName(t);
+    if (!cur) {
+      var o = old && ss.getSheetByName(old);
+      if (o && !ss.getSheetByName('old_' + old)) {
+        o.setName('old_' + old);   // purana data safe rahega
+      }
     }
     sheet_(t);
   });
@@ -203,14 +181,9 @@ function setup() {
 
 function sheet_(t) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sh = exact_(ss, t);
+  var sh = ss.getSheetByName(t);
   var cols = SCHEMA[t].cols;
-  if (!sh) {
-    if (ss.getSheetByName(t)) {
-      throw new Error("Tab '" + t + "' ke naam se milta-julta purana tab hai. Pehle Run > setup chalao.");
-    }
-    sh = ss.insertSheet(t);
-  }
+  if (!sh) sh = ss.insertSheet(t);
 
   var names = cols.map(function(c) { return c[0]; });
 
@@ -363,7 +336,7 @@ function counts_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var out = {};
   Object.keys(SCHEMA).forEach(function(t) {
-    var sh = exact_(ss, t);
+    var sh = ss.getSheetByName(t);
     out[t] = sh ? Math.max(0, sh.getLastRow() - 1) : -1;
   });
   return out;
@@ -384,25 +357,4 @@ function keys_(t) {
       return String(r[c] == null ? '' : r[c]).trim();
     }).join('|');
   });
-}
-
-/* ---------- Sheet ka data app ko do (DATABASE UPDATE ke liye) ---------- */
-function rows_(t, offset, limit) {
-  var sh = sheet_(t);
-  var cols = SCHEMA[t].cols;
-  var last = sh.getLastRow();
-  var total = Math.max(0, last - 1);
-  if (total === 0 || offset >= total) return {ok: true, table: t, total: total, offset: offset, rows: []};
-  var n = Math.min(limit, total - offset);
-  var data = sh.getRange(2 + offset, 1, n, cols.length).getValues();
-  var out = data.map(function(r) {
-    var o = {};
-    cols.forEach(function(c, i) {
-      var v = r[i];
-      if (v instanceof Date) v = v.toISOString();
-      o[c[0]] = (v === null || v === undefined) ? '' : v;
-    });
-    return o;
-  });
-  return {ok: true, table: t, total: total, offset: offset, rows: out};
 }

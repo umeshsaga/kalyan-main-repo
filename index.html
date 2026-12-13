@@ -1,7 +1,4 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER76: UPDATE CENTER page (SHEET UPDATE + DATABASE UPDATE) -->
-<!-- KE_x5f_VER75: Code.gs tab-name fix (Orders/orders) - app me koi badlav nahi -->
-<!-- KE_x5f_VER74: customer search (list, order picker, customer view) me galat spelling pe bhi milte-julte naam -->
 <!-- KE_x5f_VER73: AUTO CORRECT + SUGGEST (naam/address/beat/area + product search) -->
 <!-- KE_x5f_VER72: Add Shop ka poora address database me jata hai + customers/shops me pincode, city, area, village columns -->
 <!-- KE_x5f_VER71: FIX isAdmin / menuAdd / backupRestoreStart (function test) -->
@@ -3088,14 +3085,10 @@ function renderFullCustomerList(){
   var list=getFullCustomerListData();
   var total=list.length;
   var q=((document.getElementById('custSearch')||{}).value||'').toLowerCase().trim();
-  var _fz=false;
-  if(q){ var _ex=list.filter(function(c){ return (c.name||'').toLowerCase().includes(q) || (c.mobile||'').includes(q); });
-    /* VER74: exact na mile to galat spelling pe bhi milte-julte customer */
-    if(!_ex.length && window.KE73){ _ex=list.filter(function(c){ return window.KE73.fuzzyName(q,c.name); }); _fz=_ex.length>0; }
-    list=_ex; }
+  if(q) list=list.filter(function(c){ return (c.name||'').toLowerCase().includes(q) || (c.mobile||'').includes(q); });
   var el=document.getElementById('fullCustomerList');
   var emp=document.getElementById('custEmpty');
-  var tt=document.getElementById('custTotal'); if(tt) tt.innerText='Total Customer: '+total+(q?' | Mile: '+list.length+(_fz?' (milte-julte)':''):'');
+  var tt=document.getElementById('custTotal'); if(tt) tt.innerText='Total Customer: '+total+(q?' | Mile: '+list.length:'');
   if(!el) return;
   if(!list.length){ el.innerHTML=''; if(emp) emp.style.display='block'; return; }
   if(emp) emp.style.display='none';
@@ -4020,8 +4013,7 @@ function afterOrderDone(shop,mobile,orderNo,salesman){
   function render(){
     var q=inp.value.trim().toLowerCase(), words=q?q.split(/\s+/):[];
     var all=items(), res=all.filter(function(c){ var t=(c.name+' '+c.mobile).toLowerCase(); return words.every(function(w){return t.indexOf(w)>-1;}); });
-    var fz=false; if(!res.length && q && window.KE73){ res=all.filter(function(c){ return window.KE73.fuzzyName(q,c.name); }); fz=res.length>0; }
-    var html='<div style="padding:10px 14px;background:#E8F5E9;font-weight:900;color:#1A8A3A;font-size:14px">'+(fz?'\uD83D\uDD0D Exact nahi mila \u2014 milte-julte: ':'Total: ')+res.length+' customer — sab dikh rahe hain, scroll karo 👇</div>'+res.slice(0,200).map(function(c){
+    var html='<div style="padding:10px 14px;background:#E8F5E9;font-weight:900;color:#1A8A3A;font-size:14px">Total: '+res.length+' customer — sab dikh rahe hain, scroll karo 👇</div>'+res.slice(0,200).map(function(c){
       return '<div class="csItem" data-m="'+esc(c.mobile)+'" style="padding:12px 14px;border-bottom:1px solid #eee;font-size:16px;cursor:pointer"><b>'+esc(c.name)+'</b><br><span style="font-size:13px;color:#666">\uD83D\uDCF1 '+esc(c.mobile)+'</span></div>';
     }).join('');
     if(!res.length) html='<div style="padding:14px;color:#888;font-size:15px">No customer found</div>';
@@ -6909,13 +6901,6 @@ function render(){
     if(fa!=='ALL' && (fa==='NONE'?!!r.area:!window.sameName(r.area,fa))) return false;
     return true;
   });
-  /* VER74: exact na mile to galat spelling pe bhi milte-julte naam */
-  if(q && !list.length && window.KE73){ list=all.filter(function(r){
-    if(!window.KE73.fuzzyName(q,r.name)) return false;
-    if(ft!=='ALL' && (ft==='NONE'?!!r.type:r.type!==ft)) return false;
-    if(fb!=='ALL' && (fb==='NONE'?!!r.beat:!window.sameName(r.beat,fb))) return false;
-    if(fa!=='ALL' && (fa==='NONE'?!!r.area:!window.sameName(r.area,fa))) return false;
-    return true; }); }
   window.__cvFiltered=list;
   ['beat','area','type'].forEach(function(g){ var b=$('cvG_'+g); if(b) b.className='cvG'+(V.group===g?' on':''); });
   $('cvCount').textContent='Dikh rahe: '+list.length+' / '+all.length;
@@ -7037,10 +7022,9 @@ if(typeof oSave==='function'){
   function LS(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
   function norm(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/ph/g,'f').replace(/ck/g,'k').replace(/c/g,'k').replace(/w/g,'v').replace(/z/g,'j').replace(/(.)\1+/g,'$1').replace(/\s+/g,' ').trim(); }
   function lev(a,b){
-    /* Damerau: do akshar ulte (shaym/shyam) ko 1 galti maanta hai */
     if(a===b) return 0; var al=a.length, bl=b.length; if(!al) return bl; if(!bl) return al;
-    var pp=null,p=[],i,j; for(j=0;j<=bl;j++) p[j]=j;
-    for(i=1;i<=al;i++){ var c=[i]; for(j=1;j<=bl;j++){ c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1)); if(pp&&i>1&&j>1&&a.charAt(i-1)===b.charAt(j-2)&&a.charAt(i-2)===b.charAt(j-1)) c[j]=Math.min(c[j],pp[j-2]+1); } pp=p; p=c; }
+    var p=[],i,j; for(j=0;j<=bl;j++) p[j]=j;
+    for(i=1;i<=al;i++){ var c=[i]; for(j=1;j<=bl;j++){ c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1)); } p=c; }
     return p[bl];
   }
   var DICT_LIST=['Road','Nagar','Colony','Gali','Mohalla','Bazar','Chowk','Market','Store','Stores','General','Kirana','Enterprises','Enterprise','Traders','Trading','Mandir','Masjid','Sector','Village','Opposite','Behind','Station','Hospital','School','Complex','Plaza','Medical','Cloth','House','Gate','Bypass','Highway','Circle','Phase','Street','Lane','Tower','Stand','Tehsil','Mandi','Ganj','Pura','Kalan','Khurd','Agency','Distributors','Wholesale','Provision','Departmental','Mart','Centre','Center','Garden','Vihar','Puram'];
@@ -7170,151 +7154,11 @@ if(typeof oSave==='function'){
     }
     return hits.length;
   }
-  function fuzzyName(q,name){ q=String(q||'').toLowerCase().trim(); if(q.length<3||/^[0-9 ]+$/.test(q)) return false; var words=String(name||'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(norm), joined=norm(name).replace(/ /g,''); return q.split(/\s+/).every(function(w){ return wordMatch(w,words,joined); }); }
   var _f=window.filter;
   if(typeof _f==='function'){ window.filter=function(){ var r=_f.apply(this,arguments); try{ fuzzyProducts(); }catch(e){ console.warn('VER73 fuzzy',e); } return r; }; }
-  window.KE73={fuzzyName:fuzzyName,norm:norm,lev:lev,fixText:fixText,suggest:suggest,fuzzyProducts:fuzzyProducts,bind:bind,pools:pools};
+  window.KE73={norm:norm,lev:lev,fixText:fixText,suggest:suggest,fuzzyProducts:fuzzyProducts,bind:bind,pools:pools};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind); else bind();
   setInterval(bind,2000);
-})();
-</script>
-<!-- KE_x5f_VER76: UPDATE CENTER (naya page): SHEET UPDATE + DATABASE UPDATE -->
-<div id="updateCenterPage" style="display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh">
-  <h2 style="color:#1A8A3A;margin:6px 0 4px">🔄 UPDATE CENTER</h2>
-  <p style="font-size:13px;color:#444;margin:0 0 10px">Database aur Sheet ko ek tap me barabar karo. Neeche count dikhta hai: sab barabar ho to ✅.</p>
-  <div id="ucTbl" style="background:#fff;border-radius:12px;padding:8px;font-size:13px;overflow-x:auto">⏳ Check ho raha hai...</div>
-  <button type="button" onclick="KE76.sheetUpdate()" style="width:100%;margin-top:12px;padding:16px;border:0;border-radius:12px;background:#1A8A3A;color:#fff;font-size:17px;font-weight:900">📄 SHEET UPDATE<br><span style="font-size:12px;font-weight:600">Database ka sab data → Sheet me bharo</span></button>
-  <button type="button" onclick="KE76.dbUpdate()" style="width:100%;margin-top:10px;padding:16px;border:0;border-radius:12px;background:#1565C0;color:#fff;font-size:17px;font-weight:900">🗄️ DATABASE UPDATE<br><span style="font-size:12px;font-weight:600">Sheet me kiya badlav → Database me bharo (customers, shops, products, suppliers, stock)</span></button>
-  <div style="font-size:12px;color:#555;margin-top:8px;line-height:1.5">ℹ️ DATABASE UPDATE me Sheet ke <b>khali cell</b> Database ka data nahi mitate. Orders aur payments Sheet se Database me nahi jaate (unka asli data Database me hi hai).</div>
-  <pre id="ucLog" style="background:#102418;color:#cfe;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;margin-top:10px;min-height:60px"></pre>
-  <button type="button" onclick="KE76.check()" style="width:100%;margin-top:8px;padding:14px;border:2px solid #1565C0;border-radius:12px;background:#fff;color:#1565C0;font-size:16px;font-weight:900">🔍 COUNT DOBARA CHECK KARO</button>
-  <button type="button" onclick="showTab('admin')" style="width:100%;margin-top:8px;padding:14px;border:2px solid #1A8A3A;border-radius:12px;background:#fff;color:#1A8A3A;font-size:16px;font-weight:900">← BACK</button>
-</div>
-<script>
-/* KE_x5f_VER76: UPDATE CENTER */
-(function(){
-  'use strict';
-  var ALL=['orders','order_items','customers','products','payments','salesman_travel','login','shops','stock','suppliers','ke_pay_requests'];
-  /* Sheet -> Database ke liye sirf master tables */
-  var MASTER={
-    customers:{key:['mobile'],cols:{name:'t',mobile:'t',addr:'t',address:'t',address1:'t',address2:'t',landmark:'t',location:'t',beat:'t',district:'t',state:'t',gst:'t',cust_type:'t',pincode:'t',city:'t',area:'t',village:'t'}},
-    shops:{key:['mobile'],cols:{shop_name:'t',mobile:'t',address1:'t',address2:'t',landmark:'t',location:'t',beat:'t',district:'t',state:'t',salesman:'t',cust_type:'t',pincode:'t',city:'t',area:'t',village:'t'}},
-    products:{key:['name'],cols:{name:'t',cat:'t',brand:'t',mrp:'n',rate:'n',case_qty:'n',unit_label:'t',hsn:'t',barcode:'t',gst_rate:'n',pack_size:'t',scheme:'t',photo_url:'t',active:'b'}},
-    suppliers:{key:['mobile'],cols:{name:'t',mobile:'t',items:'t'}},
-    stock:{key:['name'],cols:{name:'t',qty:'n'}}
-  };
-  var busy=false;
-  function $(id){ return document.getElementById(id); }
-  function log(t){ var el=$('ucLog'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
-  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
-  function sb(){ try{ return getSB(); }catch(e){ return null; } }
-  function dbGet(path,extra){ var s=sb(); if(!s) return Promise.reject(new Error('Database connect nahi')); var h={apikey:s.key,Authorization:'Bearer '+s.key}; for(var k in (extra||{})) h[k]=extra[k]; return fetch(s.url+'/rest/v1/'+path,{headers:h}); }
-  function dbCount(t){ return dbGet(t+'?select=*&limit=1',{Prefer:'count=exact'}).then(function(r){ var m=(r.headers.get('content-range')||'').match(/\/(\d+)$/); return m?parseInt(m[1],10):-1; }).catch(function(){ return -1; }); }
-  function sheetCounts(){ var u=gsUrl(); if(!u) return Promise.resolve(null); return fetch(u+'?action=counts').then(function(r){ return r.json(); }).then(function(j){ return j&&j.ok?j.counts:null; }).catch(function(){ return null; }); }
-  function cell(v){ return v==null||v<0?'❓':v; }
-  function check(){
-    var box=$('ucTbl'); if(box) box.textContent='⏳ Check ho raha hai...';
-    return Promise.all([sheetCounts()].concat(ALL.map(dbCount))).then(function(res){
-      var sc=res[0], h='<table style="width:100%;border-collapse:collapse"><tr style="background:#E8F5E9"><th align="left">Table</th><th>Database</th><th>Sheet</th><th></th></tr>';
-      ALL.forEach(function(t,i){ var d=res[i+1], s=sc?sc[t]:null, ok=(sc&&d>=0&&s===d); h+='<tr style="border-top:1px solid #ddd"><td>'+t+'</td><td align="center">'+cell(d)+'</td><td align="center">'+cell(s)+'</td><td>'+(ok?'✅':'⚠️')+'</td></tr>'; });
-      h+='</table>'+(sc?'':'<div style="color:#D32F2F;margin-top:6px">❓ Sheet ka jawab nahi aaya. Apps Script me naya Code.gs (VER76) paste karke New version deploy karo, phir setup chalao.</div>');
-      if(box) box.innerHTML=h; return {db:res.slice(1),sheet:sc};
-    });
-  }
-  /* ---------- SHEET UPDATE: Database -> Sheet ---------- */
-  function fetchAllDb(t){
-    var all=[], off=0;
-    function step(){ return dbGet(t+'?select=*&order=id.asc&limit=500&offset='+off).then(function(r){ if(!r.ok) throw new Error(t+' HTTP '+r.status); return r.json(); }).then(function(rows){ rows.forEach(function(x){ if(x.alloc&&typeof x.alloc==='object') x.alloc=JSON.stringify(x.alloc); all.push(x); }); if(rows.length===500){ off+=500; return step(); } return all; }); }
-    return step();
-  }
-  function sheetUpdate(){
-    if(busy) return; if(!gsUrl()){ log('❌ Sheet URL nahi hai. Pehle Admin > Setting me Sheet ka URL save karo.'); return; }
-    if(!sb()){ log('❌ Database connect nahi hai.'); return; }
-    if(!(window.KE69&&KE69._map&&KE69._map.sheetQueue)){ log('❌ Sheet sync module load nahi hua. App dobara kholo.'); return; }
-    busy=true; $('ucLog').textContent=''; log('📄 SHEET UPDATE shuru...');
-    var chain=Promise.resolve(), total=0;
-    ALL.forEach(function(t){
-      chain=chain.then(function(){ return fetchAllDb(t).then(function(rows){ KE69._map.sheetQueue(t,rows); total+=rows.length; log('⬆️ '+t+': '+rows.length+' row Sheet ko bheji'); }).catch(function(e){ log('⚠️ '+t+': '+e.message); }); });
-    });
-    return chain.then(function(){
-      log('✅ '+total+' row bhej di. Sheet me pahunchne ka wait... (count 3 baar check hoga)');
-      var tries=0;
-      function poll(){ tries++; return new Promise(function(r){ setTimeout(r,tries===1?12000:15000); }).then(check).then(function(c){
-        var ok=c.sheet&&ALL.every(function(t,i){ return c.db[i]>=0&&c.sheet[t]===c.db[i]; });
-        if(ok){ log('✅ Sheet aur Database barabar hain.'); return; }
-        if(tries<3) return poll();
-        log('⚠️ Kuch tables ka count abhi barabar nahi. 1 minute baad COUNT CHECK dabao. Phir bhi na mile to Code.gs VER75/76 deploy + setup dobara chalao.');
-      }); }
-      return poll();
-    }).catch(function(e){ log('❌ '+e.message); }).then(function(){ busy=false; });
-  }
-  /* ---------- DATABASE UPDATE: Sheet -> Database ---------- */
-  function fetchSheetRows(t){
-    var u=gsUrl(), all=[], off=0;
-    function step(){ return fetch(u+'?action=rows&table='+encodeURIComponent(t)+'&offset='+off+'&limit=300').then(function(r){ return r.json(); }).then(function(j){
-      if(!j||!j.ok||!j.rows) throw new Error((j&&j.error)||'Sheet ne rows nahi diye (Code.gs VER76 deploy karo)');
-      all=all.concat(j.rows); if(j.rows.length===300&&all.length<j.total){ off+=300; return step(); } return all; }); }
-    return step();
-  }
-  function conv(type,v){
-    if(v===''||v==null) return undefined;
-    if(type==='n'){ var x=Number(v); return isNaN(x)?undefined:x; }
-    if(type==='b'){ var s=String(v).toLowerCase(); if(v===true||s==='true'||s==='yes'||s==='1') return true; if(v===false||s==='false'||s==='no'||s==='0') return false; return undefined; }
-    var t=String(v).trim(); return t===''?undefined:t;
-  }
-  function cleanRows(t,rows){
-    var M=MASTER[t], out=[], skipped=0;
-    rows.forEach(function(r){
-      var o={}; Object.keys(M.cols).forEach(function(c){ var v=conv(M.cols[c],r[c]); if(v!==undefined) o[c]=v; });
-      if(o.mobile) o.mobile=String(o.mobile).replace(/\D/g,'').slice(-10);
-      var ok=M.key.every(function(k){ return o[k]!==undefined&&String(o[k]).length>0; });
-      if(ok&&o.mobile!==undefined&&o.mobile.length!==10) ok=false;
-      if(ok) out.push(o); else skipped++;
-    });
-    return {rows:out,skipped:skipped};
-  }
-  function groupBySig(rows){ var g={}; rows.forEach(function(r){ var k=Object.keys(r).sort().join('|'); (g[k]=g[k]||[]).push(r); }); return Object.keys(g).map(function(k){ return g[k]; }); }
-  function upsert(t,rows){
-    var s=sb(), key=MASTER[t].key.join(','), ok=0, bad=0, chain=Promise.resolve();
-    groupBySig(rows).forEach(function(g){ for(var i=0;i<g.length;i+=100){ (function(chunk){
-      chain=chain.then(function(){ return sbFetch(s,t+'?on_conflict='+key,'POST',chunk).then(function(res){ if(res.ok){ ok+=chunk.length; return; } return res.text().then(function(tx){ bad+=chunk.length; log('   ⚠️ '+t+' '+res.status+': '+String(tx).slice(0,140)); }); }); });
-    })(g.slice(i,i+100)); } });
-    return chain.then(function(){ return {ok:ok,bad:bad}; });
-  }
-  function dbUpdate(){
-    if(busy) return; if(!gsUrl()){ log('❌ Sheet URL nahi hai.'); return; } if(!sb()){ log('❌ Database connect nahi hai.'); return; }
-    if(!confirm('DATABASE UPDATE: Sheet ke customers, shops, products, suppliers, stock Database me bhare jayenge.\nSheet ke khali cell Database ka data nahi mitayenge.\n\nAage badhein?')) return;
-    busy=true; $('ucLog').textContent=''; log('🗄️ DATABASE UPDATE shuru...');
-    var chain=Promise.resolve(), sum={ok:0,bad:0,skip:0};
-    Object.keys(MASTER).forEach(function(t){
-      chain=chain.then(function(){ return fetchSheetRows(t).then(function(rows){
-        var c=cleanRows(t,rows); sum.skip+=c.skipped;
-        if(!c.rows.length){ log('➖ '+t+': Sheet me '+rows.length+' row, bharne layak 0'+(c.skipped?' ('+c.skipped+' row key/mobile galat)':'')); return; }
-        return upsert(t,c.rows).then(function(r){ sum.ok+=r.ok; sum.bad+=r.bad; log((r.bad?'⚠️ ':'⬇️ ')+t+': '+r.ok+' row Database me gayi'+(r.bad?', '+r.bad+' fail':'')+(c.skipped?', '+c.skipped+' skip':'')); });
-      }).catch(function(e){ log('⚠️ '+t+': '+e.message); sum.bad++; }); });
-    });
-    return chain.then(function(){ log((sum.bad?'⚠️':'✅')+' Ho gaya: '+sum.ok+' row Database me, '+sum.bad+' fail, '+sum.skip+' skip.'); return check(); }).catch(function(e){ log('❌ '+e.message); }).then(function(){ busy=false; });
-  }
-  function openPage(){
-    try{ hideMainPagesForDetail(); }catch(e){}
-    ['sheetSyncPage','customerViewPage'].forEach(function(id){ var p=$(id); if(p) p.style.display='none'; });
-    var p=$('updateCenterPage'); if(p){ p.style.display='block'; window.scrollTo(0,0); }
-    var l=$('ucLog'); if(l) l.textContent=''; check();
-  }
-  window.KE76={openPage:openPage,check:check,sheetUpdate:sheetUpdate,dbUpdate:dbUpdate,_cleanRows:cleanRows,_groupBySig:groupBySig,_MASTER:MASTER};
-  /* showTab chalte hi ye page band (purani screen overlap na kare) */
-  var _st=window.showTab;
-  if(typeof _st==='function'){ window.showTab=function(){ var p=$('updateCenterPage'); if(p) p.style.display='none'; return _st.apply(this,arguments); }; }
-  /* Admin menu me button */
-  function addMenu(){
-    var cands=document.querySelectorAll('button.dropItem'); var anchor=null;
-    for(var i=0;i<cands.length;i++){ if((cands[i].getAttribute('onclick')||'').indexOf('KE69.openPage')>=0){ anchor=cands[i]; break; } }
-    if(!anchor||document.getElementById('ucMenuBtn')) return;
-    var b=document.createElement('button'); b.className='dropItem'; b.id='ucMenuBtn'; b.type='button';
-    b.setAttribute('onclick','closeAdminMenu();KE76.openPage()'); b.style.cssText='background:#E8F5E9;font-weight:900'; b.textContent='🔄 UPDATE CENTER (Sheet / Database)';
-    anchor.insertAdjacentElement('afterend',b);
-  }
-  addMenu(); setInterval(addMenu,2000);
 })();
 </script>
 </body>
