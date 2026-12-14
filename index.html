@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- KE_x5f_VER81: HISTORY date-time wise + SYNC BAAKI + MODIFICATION LOG -->
+<!-- KE_x5f_VER80: CUSTOMER DELETE FIX (Database + Sheet se bhi delete, wapas nahi aata) -->
+<!-- KE_x5f_VER79: address1 ki 'poori copy' ab database/Sheet ko wapas nahi jati (stale phone data se bachav) -->
 <!-- KE_x5f_VER78: Sheet queue FIX - 64KB se bada batch ab bhi jata hai; UPDATE CENTER me queue progress -->
 <!-- KE_x5f_VER77: UPDATE CENTER me Sheet URL save + SHEET SETUP (naye Sheet ke liye) -->
 <!-- KE_x5f_VER76: UPDATE CENTER page (SHEET UPDATE + DATABASE UPDATE) -->
@@ -4077,7 +4080,8 @@ function afterOrderDone(shop,mobile,orderNo,salesman){
       JSON.parse(localStorage.getItem('kalyan_shops_v1')||'[]').forEach(function(s){ if(cleanMobile(s.mobile)===r.mobile) sh=s; });
       try{ tg=(JSON.parse(localStorage.getItem('kalyan_custtags_v1')||'{}')[r.mobile])||{}; }catch(e){}
       var put=function(k,v){ if(v!==undefined && v!==null && String(v).trim()!=='') r[k]=String(v).trim(); };
-      put('address1',c.address1||sh.address1); put('address2',c.address2||sh.address2); put('landmark',c.landmark||sh.landmark);
+      var _a=c.addr||sh.addr||'', _fc=function(v){ v=String(v==null?'':v).trim(); return !!v&&(v===String(_a).trim()||(v.length>50&&/\b(Tahsil|India)\b/.test(v))); };
+      put('address1',_fc(c.address1||sh.address1)?'':(c.address1||sh.address1)); put('address2',_fc(c.address2||sh.address2)?'':(c.address2||sh.address2)); put('landmark',c.landmark||sh.landmark);
       put('location',c.location||sh.location||tg.area); put('beat',tg.beat||c.beat||sh.beat); put('district',c.district||sh.district); put('state',c.state||sh.state);
       put('pincode',c.pincode||sh.pincode); put('city',c.city||sh.city); put('area',c.area||sh.area||tg.area); put('village',c.village||sh.village);
       put('cust_type',tg.type||c.type||sh.type);
@@ -6625,18 +6629,21 @@ function itemRows(o){
   });
 }
 function nz(v){ return (v===undefined||v===null||v==='')?undefined:v; }
+/* VER79 FIX: phone ke purane record me address1 = poora lamba address (addr ki copy) bhara hai. Wo database/Sheet ko wapas bhejne se
+   address1 ka sahi hissa mit jata tha. Ab aisi 'poori copy' wali value bheji hi nahi jati. */
+function fullCopy(v,a){ v=String(v==null?'':v).trim(); if(!v) return false; a=String(a==null?'':a).trim(); if(a&&v===a) return true; return v.length>50&&/\b(Tahsil|India)\b/.test(v); }
 function customerRow(c){
   var m=String(c.mobile||''), tg=(J('kalyan_custtags_v1',{})[m])||{}, sh={};
   try{ J('kalyan_shops_v1',[]).forEach(function(s){ if(String(s.mobile)===m) sh=s; }); }catch(e){}
   var pk=function(a,b){ return nz(a)!==undefined?a:nz(b); };
   return clean({mobile:m,name:c.name||c.shopName||sh.shopName||'',addr:c.addr||c.address||'',address:c.addr||c.address||'',gst:c.gst||'',
-    address1:pk(c.address1,sh.address1),address2:pk(c.address2,sh.address2),landmark:pk(c.landmark,sh.landmark),location:pk(c.location,sh.location)||nz(tg.area),
+    address1:(function(){ var v=pk(c.address1,sh.address1); return fullCopy(v,c.addr||c.address)?undefined:v; })(),address2:(function(){ var v=pk(c.address2,sh.address2); return fullCopy(v,c.addr||c.address)?undefined:v; })(),landmark:pk(c.landmark,sh.landmark),location:pk(c.location,sh.location)||nz(tg.area),
     beat:pk(tg.beat,pk(c.beat,sh.beat)),district:pk(c.district,sh.district),state:pk(c.state,sh.state),cust_type:pk(tg.type,sh.type),
     pincode:pk(c.pincode,sh.pincode),city:pk(c.city,sh.city),area:pk(c.area,sh.area)||nz(tg.area),village:pk(c.village,sh.village)});
 }
 function shopRow(s){
   var m=String(s.mobile||''), tg=(J('kalyan_custtags_v1',{})[m])||{};
-  return clean({shop_name:s.shopName||s.name||'',mobile:m,address1:s.address1,address2:s.address2,landmark:s.landmark,location:nz(s.location)||nz(tg.area),beat:nz(tg.beat)||s.beat,district:s.district,state:s.state,salesman:s.salesman,cust_type:nz(tg.type)||nz(s.type),pincode:s.pincode||'',city:s.city||'',area:s.area||nz(tg.area)||'',village:s.village||''});
+  return clean({shop_name:s.shopName||s.name||'',mobile:m,address1:fullCopy(s.address1,'')?undefined:s.address1,address2:fullCopy(s.address2,'')?undefined:s.address2,landmark:s.landmark,location:nz(s.location)||nz(tg.area),beat:nz(tg.beat)||s.beat,district:s.district,state:s.state,salesman:s.salesman,cust_type:nz(tg.type)||nz(s.type),pincode:s.pincode||'',city:s.city||'',area:s.area||nz(tg.area)||'',village:s.village||''});
 }
 function productRow(p){
   return {name:p.name||'',cat:p.cat||p.category||'',mrp:num(p.mrp),rate:num(p.rate),case_qty:num(p.caseQty||p.case_qty),unit_label:p.unitLabel||p.unit_label||'UNIT',hsn:p.hsn||'',scheme:p.scheme||'',photo_url:p.img||p.photo_url||'',active:p.active!==false};
@@ -6766,6 +6773,17 @@ function localCount(t){
   return '-';
 }
 function cell(v){ return v===-1||v==null?'❓':v; }
+/* VER79: queue me pehle se padi purani batches se 'poori copy' wala address1/address2 hata do */
+(function scrubQueues(){
+  try{
+    [QK,DQ].forEach(function(k){
+      var q=J(k,[]), ch=false;
+      q.forEach(function(b){ if(!b||(b.t!=='customers'&&b.t!=='shops')||!b.r) return;
+        b.r.forEach(function(r){ ['address1','address2'].forEach(function(f){ if(r[f]!==undefined&&fullCopy(r[f],r.addr||r.address||'')){ delete r[f]; ch=true; } }); }); });
+      if(ch) S(k,q);
+    });
+  }catch(e){ console.warn('VER79 scrub',e); }
+})();
 var KE69={
   openPage:function(){ try{ hideMainPagesForDetail(); }catch(e){} var p=document.getElementById('sheetSyncPage'); if(p){ p.style.display='block'; window.scrollTo(0,0); } KE69.check(); },
   check:function(){
@@ -7346,6 +7364,247 @@ if(typeof oSave==='function'){
     anchor.insertAdjacentElement('afterend',b);
   }
   addMenu(); setInterval(addMenu,2000);
+})();
+</script>
+<script>
+/* KE_x5f_VER80: CUSTOMER DELETE FIX
+   Pehle delete sirf phone se hota tha: Database me row rehti thi, app kholte hi wapas aa jati thi,
+   aur jinke orders hain wo list me order se wapas dikhte the. Ab: Database + Sheet se bhi hatta hai,
+   internet na ho to baad me khud hatta hai, aur delete kiya customer list me wapas nahi aata. */
+(function(){
+  'use strict';
+  var PK='ke80_pending_del', DK='ke80_deleted';
+  function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+  function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  function m10(m){ return String(m||'').replace(/\D/g,'').slice(-10); }
+  function inLocal(m){
+    m=m10(m); if(!m) return false;
+    var a=J('kalyan_customers_v1',[]).some(function(c){ return m10(c.mobile)===m; });
+    var b=J('kalyan_shops_v1',[]).some(function(s){ return m10(s.mobile)===m; });
+    return a||b;
+  }
+  function addTo(k,m){ var l=J(k,[]); if(l.indexOf(m)<0){ l.push(m); S(k,l); } }
+  function delFrom(k,m){ S(k,J(k,[]).filter(function(x){ return x!==m; })); }
+  function cloudDelete(m){
+    var sb=null; try{ sb=getSB(); }catch(e){}
+    if(!sb) return Promise.resolve(false);
+    var h={apikey:sb.key,Authorization:'Bearer '+sb.key,Prefer:'return=minimal'};
+    return Promise.all(['customers','shops'].map(function(t){
+      return fetch(sb.url+'/rest/v1/'+t+'?mobile=eq.'+encodeURIComponent(m),{method:'DELETE',headers:h}).then(function(r){ return !!r.ok; }).catch(function(){ return false; });
+    })).then(function(r){ return r.every(Boolean); });
+  }
+  function sheetDelete(m){
+    var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){}
+    if(!u) return;
+    ['customers','shops'].forEach(function(t){
+      try{ fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',table:t,key:'mobile',value:m})}).catch(function(){}); }catch(e){}
+    });
+  }
+  function dropLocal(m){
+    S('kalyan_customers_v1',J('kalyan_customers_v1',[]).filter(function(c){ return m10(c.mobile)!==m; }));
+    S('kalyan_shops_v1',J('kalyan_shops_v1',[]).filter(function(s){ return m10(s.mobile)!==m; }));
+  }
+  function flushPending(){
+    var p=J(PK,[]); if(!p.length) return Promise.resolve();
+    var chain=Promise.resolve();
+    p.forEach(function(m){ chain=chain.then(function(){ return cloudDelete(m).then(function(ok){ if(ok){ delFrom(PK,m); sheetDelete(m); } }); }); });
+    return chain;
+  }
+  function afterDelete(m){
+    addTo(DK,m); addTo(PK,m);
+    try{ if(typeof renderFullCustomerList==='function') renderFullCustomerList(); }catch(e){}
+    return cloudDelete(m).then(function(ok){
+      if(ok){ delFrom(PK,m); sheetDelete(m); try{ if(typeof renderFullCustomerList==='function') renderFullCustomerList(); }catch(e){} }
+      else alert('⚠️ Customer phone se hata diya, par Database se abhi nahi hata (internet/permission). App khulte hi dobara koshish hogi.');
+      return ok;
+    });
+  }
+  /* 1) deleteCustomer: asli delete ke baad cloud se bhi hatao */
+  var _dc=window.deleteCustomer;
+  if(typeof _dc==='function'){
+    window.deleteCustomer=function(mobile){
+      var m=m10(mobile), conf=null, oc=window.confirm, r;
+      window.confirm=function(){ var x=oc.apply(this,arguments); conf=x; return x; };
+      try{ r=_dc.apply(this,arguments); } finally{ window.confirm=oc; }
+      try{ if(m && conf===true) afterDelete(m); }catch(e){}
+      return r;
+    };
+  }
+  /* 2) removeCustomerByMobile ke baad bhi cloud+sheet+hide */
+  var _rm=window.removeCustomerByMobile;
+  if(typeof _rm==='function'){
+    window.removeCustomerByMobile=function(mobile){
+      var m=m10(mobile), had=inLocal(mobile), r=_rm.apply(this,arguments);
+      try{ if(m && had && !inLocal(mobile)){ addTo(DK,m); addTo(PK,m); cloudDelete(m).then(function(ok){ if(ok){ delFrom(PK,m); sheetDelete(m); } }); } }catch(e){}
+      return r;
+    };
+  }
+  /* 3) delete kiya customer order-history se list me wapas na aaye (jab tak dobara add na ho) */
+  var _fl=window.getFullCustomerListData;
+  if(typeof _fl==='function'){
+    window.getFullCustomerListData=function(){
+      var list=_fl.apply(this,arguments), del=J(DK,[]);
+      if(!del.length) return list;
+      return list.filter(function(c){ var m=m10(c.mobile); return !(m&&del.indexOf(m)>=0&&!inLocal(m)); });
+    };
+  }
+  /* 4) Database se pull karte waqt: pehle pending delete nipta lo, aur pending wale wapas na aayein */
+  var _pull=window.pullCustomersFromSb;
+  if(typeof _pull==='function'){
+    window.pullCustomersFromSb=async function(){
+      try{ await flushPending(); }catch(e){}
+      var r=await _pull.apply(this,arguments);
+      try{ J(PK,[]).forEach(dropLocal); }catch(e){}
+      return r;
+    };
+  }
+  /* 5) Customer dobara add ho to 'deleted' se hata do */
+  ['addCustomer','saveAddShop'].forEach(function(fn){
+    var o=window[fn]; if(typeof o!=='function') return;
+    window[fn]=function(){ var r=o.apply(this,arguments);
+      try{ var del=J(DK,[]); if(del.length){ var keep=del.filter(function(m){ return !inLocal(m); }); if(keep.length!==del.length) S(DK,keep); } }catch(e){}
+      return r; };
+  });
+  setTimeout(function(){ flushPending(); },1500);
+  window.KE80={cloudDelete:cloudDelete,flushPending:flushPending,_m10:m10};
+})();
+</script>
+<script>
+/* KE_x5f_VER81: HISTORY - date-time wise list + SYNC SE PAHLE (baaki) + MODIFICATION LOG
+   - Orders ab date-time ke hisaab se (naya upar), din ke header ke saath
+   - Har order par: ✅ Synced / ⏳ SYNC BAAKI, aur 📝 badlav (kya badla: item, qty, rate, total)
+   - Filter: Sync baaki / Badle hue / Aaj / Kal / 7 din / Is mahine */
+(function(){
+  'use strict';
+  var MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  var MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var S={sync:'all',range:'all'};
+  function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function num(v){ return parseFloat(v)||0; }
+  function ts(o){
+    var s=String(o.dt||''), d,mo,y,h=0,mi=0,ap='', m=s.match(/(\d{1,2})[\s\/\-.]+([A-Za-z]{3,9})[\s\/\-.,]+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?/i);
+    if(m){ d=+m[1]; mo=MON[m[2].slice(0,3).toLowerCase()]; y=+m[3]; h=+(m[4]||0); mi=+(m[5]||0); ap=(m[6]||'').toLowerCase(); }
+    else{ m=s.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?)?/i); if(m){ d=+m[1]; mo=+m[2]-1; y=+m[3]; h=+(m[4]||0); mi=+(m[5]||0); ap=(m[6]||'').toLowerCase(); } }
+    if(mo!==undefined&&!isNaN(mo)){ if(ap==='pm'&&h<12) h+=12; if(ap==='am'&&h===12) h=0; return new Date(y,mo,d,h,mi).getTime(); }
+    var n=String(o.orderNo||'').match(/^KE-(\d{2})(\d{2})(\d{2})-/); if(n) return new Date(2000+(+n[3]),(+n[2])-1,+n[1],0,0).getTime();
+    return 0;
+  }
+  function dayStart(t){ var d=new Date(t); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
+  function dayLabel(t){
+    if(!t) return 'Tareekh nahi mili';
+    var today=dayStart(Date.now()), ds=dayStart(t), diff=Math.round((today-ds)/86400000), d=new Date(t);
+    var base=d.getDate()+' '+MN[d.getMonth()]+' '+d.getFullYear();
+    return (diff===0?'Aaj':diff===1?'Kal':'')+(diff===0||diff===1?' — ':'')+base;
+  }
+  function inRange(t){
+    if(S.range==='all') return true; if(!t) return false;
+    var today=dayStart(Date.now()), ds=dayStart(t), diff=Math.round((today-ds)/86400000);
+    if(S.range==='today') return diff===0; if(S.range==='yesterday') return diff===1; if(S.range==='week') return diff>=0&&diff<7;
+    if(S.range==='month'){ var a=new Date(t), b=new Date(); return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear(); }
+    return true;
+  }
+  /* ---------- modification log ---------- */
+  function lineMap(str){ var m={}; try{ (window.parseOrderItems?window.parseOrderItems(str):[]).forEach(function(it){ m[it.name+(it.isCase?' CASE':' UNIT')]=it; }); }catch(e){} return m; }
+  function diff(b,a){
+    var ch=[], bm=lineMap(b.items), am=lineMap(a.items);
+    Object.keys(am).forEach(function(k){ if(!bm[k]) ch.push('➕ '+k+': '+am[k].qty); else{ if(bm[k].qty!==am[k].qty) ch.push('✏️ '+k+': '+bm[k].qty+' → '+am[k].qty); if(am[k].rate&&bm[k].rate!==am[k].rate) ch.push('💲 '+k+' rate '+bm[k].rate+' → '+am[k].rate); } });
+    Object.keys(bm).forEach(function(k){ if(!am[k]) ch.push('❌ '+k+' hata ('+bm[k].qty+')'); });
+    if(num(b.total)!==num(a.total)) ch.push('Total ₹'+num(b.total)+' → ₹'+num(a.total));
+    if(num(b.units)!==num(a.units)) ch.push('Units '+num(b.units)+' → '+num(a.units));
+    if(String(b.shop||'')!==String(a.shop||'')) ch.push('Shop '+(b.shop||'')+' → '+(a.shop||''));
+    if(num(b.paidAmt)!==num(a.paidAmt)) ch.push('Jama ₹'+num(b.paidAmt)+' → ₹'+num(a.paidAmt));
+    return ch;
+  }
+  function who(){ try{ var r=JSON.parse(localStorage.getItem('kalyan_role_v1')||'null'); return r?(r.name||r.role||''):''; }catch(e){ return ''; } }
+  var _so=window.saveOrderToSheet;
+  if(typeof _so==='function'){
+    window.saveOrderToSheet=function(shop,mobile,items,tot,units,orderNo){
+      var before=null, no=arguments[5];
+      try{ if(no){ var arr=J('kalyan_orders_v1',[]); for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===no){ before=JSON.parse(JSON.stringify(arr[i])); break; } } } }catch(e){}
+      /* modify = dobara SYNC baaki (jab tak cloud me na chala jaye) */
+      try{ if(before){ var sm=J('kalyan_synced_v1',{}); delete sm[no]; localStorage.setItem('kalyan_synced_v1',JSON.stringify(sm)); } }catch(e){}
+      var r=_so.apply(this,arguments);
+      try{
+        if(before){
+          var arr2=J('kalyan_orders_v1',[]);
+          for(var j=0;j<arr2.length;j++){ if(arr2[j].orderNo===no){
+            var ch=diff(before,arr2[j]);
+            var log=(before.modLog||[]).slice(0,19);
+            if(ch.length) log.unshift({at:new Date().toISOString(),by:who(),ch:ch,tb:num(before.total),ta:num(arr2[j].total)});
+            if(log.length){ arr2[j].modLog=log; arr2[j].origItems=before.origItems||before.items; localStorage.setItem('kalyan_orders_v1',JSON.stringify(arr2)); }
+            break; } }
+          try{ if(typeof updateSyncBadge==='function') updateSyncBadge(); }catch(e){}
+        }
+      }catch(e){ console.warn('VER81 modlog',e); }
+      return r;
+    };
+  }
+  /* ---------- History list: sort + header + badges + filters ---------- */
+  function chip(label,active,fn){ var b=document.createElement('button'); b.type='button'; b.textContent=label; b.style.cssText='border:1px solid #1A8A3A;border-radius:16px;padding:7px 12px;font-size:13px;font-weight:800;margin:0 6px 6px 0;background:'+(active?'#1A8A3A':'#fff')+';color:'+(active?'#fff':'#1A8A3A'); b.addEventListener('click',fn); return b; }
+  function bar(box,counts){
+    var b=document.getElementById('ke81bar');
+    if(!b){ b=document.createElement('div'); b.id='ke81bar'; b.style.cssText='margin:6px 0 8px'; box.parentNode.insertBefore(b,box); }
+    b.innerHTML='';
+    var row1=document.createElement('div'); row1.style.cssText='margin-top:6px';
+    row1.appendChild(chip('Sab',S.sync==='all',function(){ S.sync='all'; enhance(); }));
+    row1.appendChild(chip('⏳ Sync baaki ('+counts.pending+')',S.sync==='pending',function(){ S.sync='pending'; enhance(); }));
+    row1.appendChild(chip('📝 Badle hue ('+counts.mod+')',S.sync==='mod',function(){ S.sync='mod'; enhance(); }));
+    var row2=document.createElement('div');
+    [['all','Sab din'],['today','Aaj'],['yesterday','Kal'],['week','7 din'],['month','Is mahine']].forEach(function(r){ row2.appendChild(chip(r[1],S.range===r[0],function(){ S.range=r[0]; enhance(); })); });
+    b.appendChild(row1); b.appendChild(row2);
+    if(counts.pending>0){
+      var w=document.createElement('div'); w.style.cssText='background:#FFF3E0;border:1px solid #E65100;border-radius:10px;padding:10px;font-size:13px;color:#BF360C;margin-bottom:6px';
+      w.innerHTML='⏳ <b>'+counts.pending+' order</b> abhi cloud/Sheet me nahi gaye'+(counts.pendingMod?' (<b>'+counts.pendingMod+'</b> badle hue)':'')+'. SYNC se pehle yahin dekh lo.';
+      var sb=document.createElement('button'); sb.type='button'; sb.textContent='🔄 SYNC KARO'; sb.style.cssText='display:block;margin-top:8px;width:100%;padding:11px;border:0;border-radius:10px;background:#E65100;color:#fff;font-weight:900;font-size:15px';
+      sb.addEventListener('click',function(){ if(typeof window.doSync==='function') window.doSync(); });
+      w.appendChild(sb); b.appendChild(w);
+    }
+  }
+  function enhance(){
+    var box=document.getElementById('histList'); if(!box) return;
+    var byNo={}; J('kalyan_orders_v1',[]).forEach(function(o){ if(o.orderNo) byNo[o.orderNo]=o; });
+    var sm=J('kalyan_synced_v1',{});
+    [].slice.call(box.querySelectorAll('.ke81h,.ke81b')).forEach(function(e){ e.remove(); });
+    var items=[].slice.call(box.children).filter(function(el){ return el.classList&&el.classList.contains('histCard'); }).map(function(c,i){
+      var m=(c.textContent||'').match(/Order No:\s*([A-Za-z0-9\-]+)/), o=m?byNo[m[1]]:null;
+      return {c:c,o:o,i:i,t:o?ts(o):0,synced:o?!!sm[o.orderNo]:true,mod:o&&o.modLog&&o.modLog.length?o.modLog:null};
+    });
+    items.sort(function(a,b){ return (b.t-a.t)||(a.i-b.i); });
+    var counts={pending:0,mod:0,pendingMod:0};
+    items.forEach(function(x){ if(!x.synced) counts.pending++; if(x.mod) counts.mod++; if(!x.synced&&x.mod) counts.pendingMod++; });
+    var cnt=0,amt=0,units=0,lastKey=null,groups=[];
+    items.forEach(function(x){
+      var pass=(S.sync==='all'||(S.sync==='pending'&&!x.synced)||(S.sync==='mod'&&x.mod))&&inRange(x.t);
+      x.pass=pass;
+      if(pass){ cnt++; if(x.o){ amt+=num(x.o.total); units+=parseInt(x.o.units)||0; } }
+      var key=x.t?dayStart(x.t):0;
+      if(pass&&key!==lastKey){ var h=document.createElement('div'); h.className='ke81h'; h.style.cssText='background:#E8F5E9;color:#1A8A3A;font-weight:900;padding:8px 12px;border-radius:10px;margin:10px 0 6px;font-size:14px'; h.dataset.t=String(x.t); groups.push({h:h,n:0,a:0}); box.appendChild(h); lastKey=key; }
+      if(pass&&groups.length){ var g=groups[groups.length-1]; g.n++; g.a+=x.o?num(x.o.total):0; }
+      x.c.style.display=pass?'':'none';
+      box.appendChild(x.c);
+      if(x.o){
+        var bd=document.createElement('div'); bd.className='ke81b'; bd.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px';
+        var st=document.createElement('span'); st.textContent=x.synced?'✅ Synced':'⏳ SYNC BAAKI'; st.style.cssText='font-size:12px;font-weight:900;border-radius:12px;padding:3px 9px;background:'+(x.synced?'#E8F5E9':'#FFF3E0')+';color:'+(x.synced?'#1A8A3A':'#E65100'); bd.appendChild(st);
+        if(x.mod){
+          var tg=document.createElement('button'); tg.type='button'; tg.textContent='📝 '+x.mod.length+' badlav ▾'; tg.style.cssText='border:1px solid #1565C0;background:#fff;color:#1565C0;border-radius:12px;padding:3px 9px;font-size:12px;font-weight:900';
+          var det=document.createElement('div'); det.style.cssText='display:none;width:100%;background:#F3F8FF;border-radius:8px;padding:8px;font-size:12px;line-height:1.5';
+          det.innerHTML=x.mod.map(function(e){ var d=new Date(e.at); var when=isNaN(d)?'':d.getDate()+' '+MN[d.getMonth()]+' '+d.getFullYear()+', '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); return '<div style="margin-bottom:6px"><b>'+esc(when)+'</b>'+(e.by?' · '+esc(e.by):'')+'<br>'+e.ch.map(esc).join('<br>')+'</div>'; }).join('');
+          tg.addEventListener('click',function(){ det.style.display=det.style.display==='none'?'block':'none'; });
+          bd.appendChild(tg); bd.appendChild(det);
+        }
+        x.c.insertBefore(bd,x.c.firstChild);
+      }
+    });
+    groups.forEach(function(g){ g.h.textContent='📅 '+dayLabel(+g.h.dataset.t)+' · '+g.n+' order · ₹'+Math.round(g.a); });
+    bar(box,counts);
+    var e1=document.getElementById('hCount'), e2=document.getElementById('hAmt'), e3=document.getElementById('hUnits'), em=document.getElementById('histEmpty');
+    if(e1) e1.innerText=cnt; if(e2) e2.innerText='Rs '+Math.round(amt); if(e3) e3.innerText=units;
+    if(em&&items.length) em.style.display=cnt?'none':'block';
+  }
+  var _rh=window.renderHistory;
+  if(typeof _rh==='function'){ window.renderHistory=function(){ var r=_rh.apply(this,arguments); try{ enhance(); }catch(e){ console.warn('VER81 hist',e); } return r; }; }
+  window.KE81={ts:ts,diff:diff,enhance:enhance,state:S,_dayLabel:dayLabel};
 })();
 </script>
 </body>

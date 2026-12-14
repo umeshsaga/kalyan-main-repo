@@ -1,5 +1,5 @@
 /**
- * KALYAN ENTERPRISES - Google Sheet <-> Supabase (VER78) - FIXED
+ * KALYAN ENTERPRISES - Google Sheet <-> Supabase (VER81) - FIXED
  * Har tab ka naam aur har column ka naam DATABASE ke table/column jaisa hi hai.
  *
  * SETUP (ek baar):
@@ -160,7 +160,7 @@ function doGet(e) {
     if (p.action === 'keys' && SCHEMA[p.table]) {
       return json_({ok: true, table: p.table, keys: keys_(p.table)});
     }
-    return json_({ok: true, app: 'kalyan-ver78', tables: Object.keys(SCHEMA)});
+    return json_({ok: true, app: 'kalyan-ver81', tables: Object.keys(SCHEMA)});
   } catch (err) {
     return json_({ok: false, error: String(err)});
   }
@@ -178,6 +178,9 @@ function doPost(e) {
     var rows = body.rows || [];
     if (!SCHEMA[table]) {
       return json_({ok: false, error: 'unknown table ' + table});
+    }
+    if (body.action === 'delete') {
+      return json_({ok: true, table: table, deleted: deleteRows_(table, body.key, body.value)});
     }
     var n = upsert_(table, rows);
     return json_({ok: true, table: table, written: n});
@@ -407,4 +410,20 @@ function rows_(t, offset, limit) {
     return o;
   });
   return {ok: true, table: t, total: total, offset: offset, rows: out};
+}
+
+/* ---------- VER80: customer delete - Sheet se bhi row hatao (key column ki value match) ---------- */
+function deleteRows_(t, key, value) {
+  var cols = SCHEMA[t].cols.map(function(c) { return c[0]; });
+  var ci = cols.indexOf(key);
+  if (ci < 0 || value === undefined || value === null || String(value) === '') return 0;
+  var sh = sheet_(t);
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var vals = sh.getRange(2, ci + 1, last - 1, 1).getValues();
+  var want = String(value).replace(/\D/g, '').slice(-10), n = 0;
+  for (var i = vals.length - 1; i >= 0; i--) {
+    if (String(vals[i][0]).replace(/\D/g, '').slice(-10) === want) { sh.deleteRow(i + 2); n++; }
+  }
+  return n;
 }
