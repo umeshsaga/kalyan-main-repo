@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- KE_x5f_VER82: ORDER DELETE Sheet+DB + permanent Sheet URL -->
 <!-- KE_x5f_VER81: HISTORY date-time wise + SYNC BAAKI + MODIFICATION LOG -->
 <!-- KE_x5f_VER80: CUSTOMER DELETE FIX (Database + Sheet se bhi delete, wapas nahi aata) -->
 <!-- KE_x5f_VER79: address1 ki 'poori copy' ab database/Sheet ko wapas nahi jati (stale phone data se bachav) -->
@@ -1203,7 +1204,7 @@ function openGate(){
 <script>
 var SHEET_KEY='kalyan_orders_v1';
 var GS_KEY='kalyan_gs_url_v2';
-var DEFAULT_GS_URL='https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec';
+var DEFAULT_GS_URL='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec';
 safeCall(function(){ if(!localStorage.getItem(GS_KEY)) localStorage.setItem(GS_KEY, DEFAULT_GS_URL); });
 function getOrders(){try{return JSON.parse(localStorage.getItem(SHEET_KEY)||'[]')}catch(e){return[]}}
 function nextOrderNo(){
@@ -1275,15 +1276,38 @@ function deleteOrder(orderNo){
   var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]')}catch(e){arr=[]}
   var o=null; for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===orderNo){ o=arr[i]; break; } }
   if(!o){ alert('Order not found'); return; }
-  if(!confirm('🗑️ Order DELETE karein?\n\nOrder No: '+orderNo+'\nShop: '+(o.shop||'')+'\nTotal: Rs '+(o.total||0)+'\n\nYe wapas nahi aayega!')) return;
+  if(!confirm('🗑️ Order DELETE karein?\n\nOrder No: '+orderNo+'\nShop: '+(o.shop||'')+'\nTotal: Rs '+(o.total||0)+'\n\nPhone + Database + Sheet se hat jayega.\nYe wapas nahi aayega!')) return;
   var kept=arr.filter(function(x){return x.orderNo!==orderNo;});
   safeCall(function(){ localStorage.setItem('kalyan_orders_v1', JSON.stringify(kept)); });
   try{ var sm=JSON.parse(localStorage.getItem('kalyan_synced_v1')||'{}'); delete sm[orderNo]; localStorage.setItem('kalyan_synced_v1', JSON.stringify(sm)); }catch(e){}
-  try{ var sb=getSB(); if(sb) sbFetch(sb, 'orders?order_no=eq.'+encodeURIComponent(orderNo), 'DELETE').catch(function(){}); }catch(e){}
+  /* Database: orders + order_items + payments */
+  try{
+    var sb=getSB();
+    if(sb){
+      var no=encodeURIComponent(orderNo);
+      sbFetch(sb, 'orders?order_no=eq.'+no, 'DELETE').catch(function(){});
+      sbFetch(sb, 'order_items?order_no=eq.'+no, 'DELETE').catch(function(){});
+      try{ sbFetch(sb, 'payments?order_no=eq.'+no, 'DELETE').catch(function(){}); }catch(e2){}
+    }
+  }catch(e){}
+  /* Sheet: orders + order_items + payments (Code.gs action:delete, key=order_no) */
+  try{
+    var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||DEFAULT_GS_URL||GS_URL||''; }catch(e3){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; }
+    if(u){
+      ['orders','order_items','payments'].forEach(function(t){
+        try{
+          fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},
+            body:JSON.stringify({action:'delete',table:t,key:'order_no',value:String(orderNo)})
+          }).catch(function(){});
+        }catch(e4){}
+      });
+    }
+  }catch(e){}
+  try{ if(typeof _restoreStockFromItems==='function' && o.items) _restoreStockFromItems(o.items); }catch(e){}
   renderHistory();
   renderVasuli();
   updateSyncBadge();
-  alert('✅ Order deleted: '+orderNo);
+  alert('✅ Order deleted: '+orderNo+'\n(Phone + Database + Sheet)');
 }
 /* ===== MODIFY ORDER ===== */
 function parseOrderItems(itemsStr){
@@ -1424,7 +1448,7 @@ function downloadHistCSV(){var arr=[];safeCall(function(){ arr=JSON.parse(localS
 
 <script>
 (function(){
-var GS_URL="https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec";
+var GS_URL="https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec";
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
 /* === SHEET CATEGORY CLEANER - Sheet ke hisab se nayi category === */
@@ -6409,7 +6433,7 @@ window.getUpiId=function(){try{return localStorage.getItem('kalyan_upi_v1')||'';
 
 <script>/* VER46: 7-TAB SCHEMA - Orders, OrderItems, Customers, Products, Payments, SalesmanTravel, LoginHistory */
 (function(){
-  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
+  function gsUrl(){ try{ var u=localStorage.getItem('kalyan_gs_url_v2')||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem('kalyan_gs_url_v2',u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
   window.gsPost=function(type, rows){
     var u=gsUrl(); if(!u||!rows||!rows.length) return;
     try{ fetch(u,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:type,rows:rows})}).catch(function(){}); }catch(e){}
@@ -6464,11 +6488,11 @@ window.testSheetNow=function(){
 </script>
 
 <script>/* VER51: purana (deleted) URL phone me pada ho to auto naya URL lagao */
-try{ var _old='https://script.google.com/macros/s/AKfycbz4umuOERqDftZ7gFPsh4ampcVSOuzLJQb3FPUAWSoMfcTjuPypelHV68gNXyyus4ZC/exec'; var _new='https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec'; var _cur=localStorage.getItem('kalyan_gs_url_v2'); if(_cur===_old){ localStorage.setItem('kalyan_gs_url_v2', _new); } }catch(e){}
+try{ var _old='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'; var _new='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'; var _cur=localStorage.getItem('kalyan_gs_url_v2'); if(_cur===_old){ localStorage.setItem('kalyan_gs_url_v2', _new); } }catch(e){}
 </script>
 
 <script>/* VER52: URL STORE - naya URL file + phone dono me pakka save */
-try{ localStorage.setItem('kalyan_gs_url_v2','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec'); }catch(e){}
+try{ localStorage.setItem('kalyan_gs_url_v2','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'); }catch(e){}
 </script>
 
 <script>/* VER53: SETTING > SUBMENU > SHEET CONNECT */
@@ -6494,7 +6518,7 @@ window.closeDb=function(){ var b=document.getElementById('dbBox'); if(b) b.style
 window.saveDb=function(){ var u=document.getElementById('dbUrl').value.trim(); var k=document.getElementById('dbKey').value.trim(); var s=document.getElementById('dbStatus'); if(!u||!k){ if(s) s.textContent='⚠️ URL aur Anon Key dono dalo'; return; } try{ localStorage.setItem('kalyan_sb_url',u); localStorage.setItem('kalyan_sb_key',k); }catch(e){ if(s) s.textContent='⛔ Save nahi hua - storage band hai'; return; } try{ if(typeof _sbClient!=='undefined') _sbClient=null; }catch(e){} if(s) s.textContent='✅ Save ho gaya! Ab CONNECTION TEST dabao'; };
 window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.textContent='⏳ Test ho raha hai...'; var sb=null; try{ sb=getSB(); }catch(e){} if(!sb){ if(s) s.textContent='⛔ Saved URL/Key nahi mile - pehle CONNECT KARO dabao'; return; } try{ sbFetch(sb,'orders?select=order_no&limit=1','GET').then(function(res){ if(s) s.textContent=res&&res.ok?'✅ CONNECTED! Database kaam kar raha hai':'⚠️ Jawab aaya par ok nahi - Status: '+(res?res.status:'?')+' - Key/URL check karo'; }).catch(function(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); }); }catch(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); } };
 </script>
-<script>(function(){ try{ var oldU=localStorage.getItem('kalyan_sb_url')||''; var oldK=localStorage.getItem('kalyan_sb_key')||''; if(oldU!=='https://lqfjdphopabjwzbggekp.supabase.co'||!oldK){ localStorage.setItem('kalyan_sb_url','https://lqfjdphopabjwzbggekp.supabase.co'); localStorage.setItem('kalyan_sb_key','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk'); } }catch(e){} })();</script><script>try{if(localStorage.getItem('kalyan_gs_url')=='https://script.google.com/macros/s/AKfycbzG74raSbvCDTW6vjdR0_O3CH7L641Rwx9wBC8fg25Pm-20ewTbNvgHSxnItNINfVoF/exec'){localStorage.setItem('kalyan_gs_url','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec');} if(localStorage.getItem('sheet_url')=='https://script.google.com/macros/s/AKfycbzG74raSbvCDTW6vjdR0_O3CH7L641Rwx9wBC8fg25Pm-20ewTbNvgHSxnItNINfVoF/exec'){localStorage.setItem('sheet_url','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec');}}catch(e){}</script><script>
+<script>(function(){ try{ var oldU=localStorage.getItem('kalyan_sb_url')||''; var oldK=localStorage.getItem('kalyan_sb_key')||''; if(oldU!=='https://lqfjdphopabjwzbggekp.supabase.co'||!oldK){ localStorage.setItem('kalyan_sb_url','https://lqfjdphopabjwzbggekp.supabase.co'); localStorage.setItem('kalyan_sb_key','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk'); } }catch(e){} })();</script><script>try{if(localStorage.getItem('kalyan_gs_url')=='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'){localStorage.setItem('kalyan_gs_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');} if(localStorage.getItem('sheet_url')=='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'){localStorage.setItem('sheet_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');}}catch(e){}</script><script>
 /* VER68 PWA: service worker register + install button */
 (function(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
@@ -6534,7 +6558,7 @@ function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return 
 function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function num(x){ var n=parseFloat(x); return isNaN(n)?0:n; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
-function gsUrl(){ try{ return localStorage.getItem(GSK)||''; }catch(e){ return ''; } }
+function gsUrl(){ try{ var u=localStorage.getItem(GSK)||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem(GSK,u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
 function clean(o){ var r={}; Object.keys(o).forEach(function(k){ if(o[k]!==undefined) r[k]=o[k]; }); return r; }
 function logp(t){ var el=document.getElementById('ss69Log'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
 
@@ -7238,7 +7262,7 @@ if(typeof oSave==='function'){
   var busy=false;
   function $(id){ return document.getElementById(id); }
   function log(t){ var el=$('ucLog'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
-  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
+  function gsUrl(){ try{ var u=localStorage.getItem('kalyan_gs_url_v2')||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem('kalyan_gs_url_v2',u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
   function sb(){ try{ return getSB(); }catch(e){ return null; } }
   function dbGet(path,extra){ var s=sb(); if(!s) return Promise.reject(new Error('Database connect nahi')); var h={apikey:s.key,Authorization:'Bearer '+s.key}; for(var k in (extra||{})) h[k]=extra[k]; return fetch(s.url+'/rest/v1/'+path,{headers:h}); }
   function dbCount(t){ return dbGet(t+'?select=*&limit=1',{Prefer:'count=exact'}).then(function(r){ var m=(r.headers.get('content-range')||'').match(/\/(\d+)$/); return m?parseInt(m[1],10):-1; }).catch(function(){ return -1; }); }
@@ -7605,6 +7629,15 @@ if(typeof oSave==='function'){
   var _rh=window.renderHistory;
   if(typeof _rh==='function'){ window.renderHistory=function(){ var r=_rh.apply(this,arguments); try{ enhance(); }catch(e){ console.warn('VER81 hist',e); } return r; }; }
   window.KE81={ts:ts,diff:diff,enhance:enhance,state:S,_dayLabel:dayLabel};
+})();
+</script>
+<script>
+/* KE_x5f_VER82: permanent Sheet URL */
+(function(){
+  var U='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec';
+  var K='kalyan_gs_url_v2';
+  try{ localStorage.setItem(K,U); }catch(e){}
+  try{ window.DEFAULT_GS_URL=U; window.GS_URL=U; }catch(e){}
 })();
 </script>
 </body>
