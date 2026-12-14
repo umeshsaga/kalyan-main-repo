@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER82: ORDER DELETE Sheet+DB + permanent Sheet URL -->
+<!-- KE_x5f_VER83: ALL pages fresh open - no overlap (keHideAllPages) -->
 <!-- KE_x5f_VER81: HISTORY date-time wise + SYNC BAAKI + MODIFICATION LOG -->
 <!-- KE_x5f_VER80: CUSTOMER DELETE FIX (Database + Sheet se bhi delete, wapas nahi aata) -->
 <!-- KE_x5f_VER79: address1 ki 'poori copy' ab database/Sheet ko wapas nahi jati (stale phone data se bachav) -->
@@ -1204,7 +1204,7 @@ function openGate(){
 <script>
 var SHEET_KEY='kalyan_orders_v1';
 var GS_KEY='kalyan_gs_url_v2';
-var DEFAULT_GS_URL='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec';
+var DEFAULT_GS_URL='https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec';
 safeCall(function(){ if(!localStorage.getItem(GS_KEY)) localStorage.setItem(GS_KEY, DEFAULT_GS_URL); });
 function getOrders(){try{return JSON.parse(localStorage.getItem(SHEET_KEY)||'[]')}catch(e){return[]}}
 function nextOrderNo(){
@@ -1276,38 +1276,15 @@ function deleteOrder(orderNo){
   var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]')}catch(e){arr=[]}
   var o=null; for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===orderNo){ o=arr[i]; break; } }
   if(!o){ alert('Order not found'); return; }
-  if(!confirm('🗑️ Order DELETE karein?\n\nOrder No: '+orderNo+'\nShop: '+(o.shop||'')+'\nTotal: Rs '+(o.total||0)+'\n\nPhone + Database + Sheet se hat jayega.\nYe wapas nahi aayega!')) return;
+  if(!confirm('🗑️ Order DELETE karein?\n\nOrder No: '+orderNo+'\nShop: '+(o.shop||'')+'\nTotal: Rs '+(o.total||0)+'\n\nYe wapas nahi aayega!')) return;
   var kept=arr.filter(function(x){return x.orderNo!==orderNo;});
   safeCall(function(){ localStorage.setItem('kalyan_orders_v1', JSON.stringify(kept)); });
   try{ var sm=JSON.parse(localStorage.getItem('kalyan_synced_v1')||'{}'); delete sm[orderNo]; localStorage.setItem('kalyan_synced_v1', JSON.stringify(sm)); }catch(e){}
-  /* Database: orders + order_items + payments */
-  try{
-    var sb=getSB();
-    if(sb){
-      var no=encodeURIComponent(orderNo);
-      sbFetch(sb, 'orders?order_no=eq.'+no, 'DELETE').catch(function(){});
-      sbFetch(sb, 'order_items?order_no=eq.'+no, 'DELETE').catch(function(){});
-      try{ sbFetch(sb, 'payments?order_no=eq.'+no, 'DELETE').catch(function(){}); }catch(e2){}
-    }
-  }catch(e){}
-  /* Sheet: orders + order_items + payments (Code.gs action:delete, key=order_no) */
-  try{
-    var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||DEFAULT_GS_URL||GS_URL||''; }catch(e3){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; }
-    if(u){
-      ['orders','order_items','payments'].forEach(function(t){
-        try{
-          fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},
-            body:JSON.stringify({action:'delete',table:t,key:'order_no',value:String(orderNo)})
-          }).catch(function(){});
-        }catch(e4){}
-      });
-    }
-  }catch(e){}
-  try{ if(typeof _restoreStockFromItems==='function' && o.items) _restoreStockFromItems(o.items); }catch(e){}
+  try{ var sb=getSB(); if(sb) sbFetch(sb, 'orders?order_no=eq.'+encodeURIComponent(orderNo), 'DELETE').catch(function(){}); }catch(e){}
   renderHistory();
   renderVasuli();
   updateSyncBadge();
-  alert('✅ Order deleted: '+orderNo+'\n(Phone + Database + Sheet)');
+  alert('✅ Order deleted: '+orderNo);
 }
 /* ===== MODIFY ORDER ===== */
 function parseOrderItems(itemsStr){
@@ -1391,7 +1368,7 @@ function renderSheet(){
   tb.innerHTML=arr.map(function(o){return '<tr><td><b>'+(o.orderNo||'-')+'</b></td><td>'+o.dt+'</td><td><b>'+o.shop+'</b></td><td>'+o.mobile+'</td><td>'+o.items+'</td><td><b>Rs '+o.total+'</b></td><td>'+o.units+'</td></tr>'}).join('');
   var u=''; try{u=localStorage.getItem(GS_KEY)||DEFAULT_GS_URL}catch(e){u=DEFAULT_GS_URL} document.getElementById('gsUrl').value=u;
 }
-function openSheet(){renderSheet(); document.getElementById('sheetBox').classList.add('open');}
+function openSheet(){ try{ hideMainPagesForDetail(); }catch(_ke){} renderSheet(); document.getElementById('sheetBox').classList.add('open');}
 function closeSheet(){document.getElementById('sheetBox').classList.remove('open');}
 function saveGsUrl(){var u=document.getElementById('gsUrl').value.trim(); if(u && !(u.indexOf('https://script.google.com/macros/s/')===0 && u.slice(-5)==='/exec')){ alert('⚠️ Sahi Web App URL daalo - https://script.google.com/macros/s/.../exec'); return; } safeCall(function(){ localStorage.setItem(GS_KEY,u||DEFAULT_GS_URL) }); alert(u?'Google Sheet connect ho gayi! Ab har naya order wahan bhi jayega.':'Google Sheet URL hata di gayi.'); try{ if(typeof gsFlushQueue==='function') gsFlushQueue(); }catch(e){} }
 function downloadCSV(){
@@ -1405,6 +1382,7 @@ function clearSheet(){if(!confirm('Kya sab saved orders delete karne hain? (Phon
 
 <script>
 function showTab(t){
+  try{ hideMainPagesForDetail(); }catch(e){}
   try{ if(t==='admin' && boxAllowed('stats')){ var _ds=document.querySelector('#adminPage .adminStats'); if(_ds) _ds.style.display=''; } }catch(e){}
   try{var _asp=document.getElementById('addShopPage'); if(_asp) _asp.style.display='none'; var _clp=document.getElementById('customerListPage'); if(_clp) _clp.style.display='none';}catch(e){}
   closeMenus(); closeAdminMenu();
@@ -1448,7 +1426,7 @@ function downloadHistCSV(){var arr=[];safeCall(function(){ arr=JSON.parse(localS
 
 <script>
 (function(){
-var GS_URL="https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec";
+var GS_URL="https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec";
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
 /* === SHEET CATEGORY CLEANER - Sheet ke hisab se nayi category === */
@@ -2209,7 +2187,31 @@ function backToReportsHub(){ KE._repType='hub'; var dp=document.getElementById('
 
 
 function getOrderByNo(no){ var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');}catch(e){arr=[];} for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===no) return arr[i]; } return null; }
-function hideMainPagesForDetail(){ ['orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage','addPage','removePage','cloudPage','syncPage','backupPage','__removed_setting__','newPage','modifyDeletePage','modifyProductPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); ['historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','shopInfoPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); /* FRESH SCREEN: Order page (product list + bottom bar) bhi chhupao, taaki naya page purane ke upar overlap na kare. Wapas showTab('order') se aata hai. */ try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){} }
+function hideMainPagesForDetail(){
+  /* VER83: har page / section band — naya page pe overlap na ho */
+  var ids=['orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage','addPage','removePage','cloudPage','syncPage','backupPage','newPage','modifyDeletePage','modifyProductPage','shopInfoPage','historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage','sheetSyncPage','updateCenterPage','customerViewPage','custTagPage','photoZoomPage','billPage'];
+  ids.forEach(function(id){
+    var e=document.getElementById(id);
+    if(!e) return;
+    try{ e.classList.remove('show'); }catch(x){}
+    e.style.display='none';
+  });
+  try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){}
+  try{ var sb=document.getElementById('sheetBox'); if(sb) sb.classList.remove('open'); }catch(e){}
+  try{ var ol=document.getElementById('orderOptionsList'); if(ol) ol.style.display='none'; }catch(e){}
+  try{ var pm=document.getElementById('payModal'); if(pm) pm.style.display='none'; }catch(e){}
+  try{ if(typeof closeAdminMenu==='function') closeAdminMenu(); }catch(e){}
+  try{ if(typeof closeMenus==='function') closeMenus(); }catch(e){}
+}
+function keOpenPage(id){
+  hideMainPagesForDetail();
+  var e=document.getElementById(id);
+  if(e){ e.style.display='block'; try{ e.classList.add('show'); }catch(x){} }
+  try{ window.scrollTo(0,0); }catch(e){}
+  return e;
+}
+window.keHideAllPages=hideMainPagesForDetail;
+window.keOpenPage=keOpenPage;); ['historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','shopInfoPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); /* FRESH SCREEN: Order page (product list + bottom bar) bhi chhupao, taaki naya page purane ke upar overlap na kare. Wapas showTab('order') se aata hai. */ try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){} }
 function openOrderDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Order not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('orderDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){} var bal=Math.max(0,(parseFloat(o.total)||0)-(parseFloat(o.paidAmt)||0)); var body=document.getElementById('orderDetailBody'); if(!body) return; body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="color:#1A8A3A;font-size:18px">Order No: '+repEsc(o.orderNo||'-')+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br><span style="font-size:12px;color:#666">'+repEsc(o.dt||'')+'</span><br><br><span style="font-size:14px">'+repEsc(o.items||'')+'</span><br><br><b>Total: '+repMoney(o.total)+' | '+o.units+' Unit</b><br><span>Payment: '+(o.paid?'FULL PAID':'CREDIT - Balance '+repMoney(bal))+'</span><br><span>Stage: '+stageLabel(o)+'</span></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">OPTIONS FOR THIS ORDER</p><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openModifyOrder(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">MODIFY ORDER</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openBill(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">BILL PRINT</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="advanceStage(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">AGLA STAGE</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="deleteOrder(this.dataset.no)" style="width:100%;background:#FFEBEE;color:#D32F2F;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">DELETE ORDER</button></div>'; }
 function openBillDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Bill not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('billDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){} var tt=parseFloat(o.total)||0, pd=parseFloat(o.paidAmt)||0; if(o.paid) pd=tt; var bal=Math.max(0,tt-pd); var hist=''; try{ (o.payments||[]).forEach(function(pp){ hist+='<div style="border-bottom:1px solid #eee;padding:6px 0;font-size:13px">Rs '+pp.amount+' | '+(pp.mode||'')+' | '+(pp.receivedBy||'-')+' | Receipt: '+(pp.receiptNo||'-')+'</div>'; }); }catch(e){} var body=document.getElementById('billDetailBody'); if(!body) return; body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="color:#FF7A00;font-size:18px">Bill - Order No: '+repEsc(o.orderNo||'-')+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br><span style="font-size:12px;color:#666">'+repEsc(o.dt||'')+'</span><br><br><span style="font-size:14px">'+repEsc(o.items||'')+'</span></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px"><div style="background:#E8F5E9;border-radius:12px;padding:12px"><span style="font-size:12px">Total</span><br><b>'+repMoney(tt)+'</b></div><div style="background:#fff;border-radius:12px;padding:12px"><span style="font-size:12px">Paid</span><br><b>'+repMoney(pd)+'</b></div><div style="background:#FFEBEE;border-radius:12px;padding:12px"><span style="font-size:12px">Balance</span><br><b style="color:#D32F2F">'+repMoney(bal)+'</b></div></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">PAYMENT HISTORY</p>'+(hist||'<p style="color:#888;font-size:13px">No payment entries yet.</p>')+'</div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">OPTIONS FOR THIS BILL</p><button data-no="'+repEsc(o.orderNo||'')+'" onclick="addPartPayment(this.dataset.no)" style="width:100%;background:#FF7A00;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">ADD PART PAYMENT</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="markPaid(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">MARK FULL PAID</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openBill(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">BILL PRINT</button></div>'; }
 function openDeliveryDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Order not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('deliveryDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){} var body=document.getElementById('deliveryDetailBody'); if(!body) return; var loc=''; try{ loc=shopLocHtml(o); }catch(e){ loc=''; } body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="font-size:18px">'+stageLabel(o)+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br>Order No: '+repEsc(o.orderNo||'-')+' | Total: '+repMoney(o.total)+'<br><span style="font-size:14px">'+repEsc(o.items||'')+'</span>'+loc+(o.driver?'<br>Driver: '+repEsc(o.driver)+' | Helper: '+repEsc(o.helper||'-'):'')+'</div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">DELIVERY STAGES</p><p style="font-size:13px;margin:0">Order - Godown - Packing - Out for Delivery - Delivered</p><p style="font-size:13px;margin:8px 0 0">Abhi: <b>'+stageLabel(o)+'</b></p></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><button data-no="'+repEsc(o.orderNo||'')+'" onclick="advanceStage(this.dataset.no); openDeliveryDetailPage(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">AGLA STAGE</button></div>'; }
@@ -2610,7 +2612,7 @@ function closeSalesmanManage(){ KE._editingSalesmanId=''; var _smId2=document.ge
 function showDashboardStats(){ safeCall(function(){ renderNewDash(); }); if(!boxAllowed('stats')){ boxSettingAlert(); return; } hideAllAdminBoxes(); var st=document.querySelector('#adminPage .adminStats'); if(st){ st.style.display=''; try{ st.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){} } }
 function showRecentOrders(){ if(!boxAllowed('recent')){ boxSettingAlert(); return; } hideAllAdminBoxes(); var l=document.getElementById('adminList'); if(l){ l.style.display=''; try{ l.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){} } }
 function toggleSubMenu(e,id){ if(e) e.stopPropagation(); var el=document.getElementById(id); if(!el) return; var w=el.parentElement; var was=w.classList.contains('open'); document.querySelectorAll('#adminMenuPanel .subWrap').forEach(function(s){ s.classList.remove('open'); }); if(!was) w.classList.add('open'); }
-function openBackupSection(){ closeAdminMenu(); var pg=document.getElementById('backupPage'); if(pg) pg.style.display='block'; var bk=document.getElementById('bkId'); if(bk){ try{ bk.scrollIntoView({behavior:'smooth', block:'start'}); bk.focus(); }catch(e){} } }
+function openBackupSection(){ closeAdminMenu(); try{ hideMainPagesForDetail(); }catch(_ke){} var pg=document.getElementById('backupPage'); if(pg) pg.style.display='block'; var bk=document.getElementById('bkId'); if(bk){ try{ bk.scrollIntoView({behavior:'smooth', block:'start'}); bk.focus(); }catch(e){} } }
 function menuRemove(w){
   closeMenus();
   if(w==='order') showTab('history');
@@ -2935,8 +2937,7 @@ function openAddShopPage(){
   var err=document.getElementById('asErr'); if(err) err.innerText='';
   var _apt=document.getElementById('asPageTitle'); if(_apt) _apt.textContent='\uD83C\uDFEA Add New Shop'; /* v39: naya jod rahe hain to title naya wala */
   checkAddShopForm();
-  try{document.querySelectorAll('.wrap, #orderBottom').forEach(function(e){e.style.display='none';});}catch(e){}
-  try{['historyPage','adminPage','vasuliPage','stockPage','reportPage'].forEach(function(id){var el=document.getElementById(id); if(el){el.classList.remove('show'); el.style.display='none';}});}catch(e){}
+  try{ hideMainPagesForDetail(); }catch(e){}
   var p=document.getElementById('addShopPage'); if(p) p.style.display='block';
   window.scrollTo(0,0);
   KE._liveLoc=null; KE._liveLocText='';   var _supEdit=!!KE._suppressLiveLoc; KE._suppressLiveLoc=false; if(!_supEdit){ KE._editingShopMobile=''; } var _mm0=document.getElementById('asMobile'); if(_mm0 && !_supEdit) _mm0.disabled=false; var _sb0=document.getElementById('asSaveBtn'); if(_sb0 && !_supEdit) _sb0.innerText='✅ SAVE AND EXIT';   safeCall(function(){ if(!_supEdit) autoFillLiveLocation(); });
@@ -3062,7 +3063,7 @@ function onCustomerSelect(){
 </script>
 
 <script>
-function openCustomerList(){
+function openCustomerList(){ try{ hideMainPagesForDetail(); }catch(_ke){}
   KE._custListMode=''; /* v39: normal list - har customer pe ORDER button */
   var _ct=document.getElementById('custListTitle'); if(_ct) _ct.textContent='\uD83D\uDC65 Customer List';
   try{document.querySelectorAll('.wrap, #orderBottom').forEach(function(e){e.style.display='none';});}catch(e){}
@@ -3075,7 +3076,7 @@ function openCustomerList(){
   window.scrollTo(0,0);
 }
 function closeCustomerList(){ var p=document.getElementById('customerListPage'); if(p) p.style.display='none'; if(KE._custListMode==='modify'){ KE._custListMode=''; var md=document.getElementById('modifyDeletePage'); if(md) md.style.display='block'; try{window.scrollTo(0,0);}catch(e){} } else { showTab('order'); } } /* v39: MODIFY list se BACK = MODIFY/DELETE page pe wapas */
-function openModifyCustomerList(){ /* v39 FIX: MENU > MODIFY > CUSTOMER pe ab asli MODIFY list - har customer pe EDIT + DELETE */
+function openModifyCustomerList(){ try{ hideMainPagesForDetail(); }catch(_ke){} /* v39 FIX: MENU > MODIFY > CUSTOMER pe ab asli MODIFY list - har customer pe EDIT + DELETE */
   KE._custListMode='modify';
   var _ct=document.getElementById('custListTitle'); if(_ct) _ct.textContent='\u270F\uFE0F MODIFY CUSTOMER';
   try{document.querySelectorAll('.wrap, #orderBottom').forEach(function(e){e.style.display='none';});}catch(e){}
@@ -6433,7 +6434,7 @@ window.getUpiId=function(){try{return localStorage.getItem('kalyan_upi_v1')||'';
 
 <script>/* VER46: 7-TAB SCHEMA - Orders, OrderItems, Customers, Products, Payments, SalesmanTravel, LoginHistory */
 (function(){
-  function gsUrl(){ try{ var u=localStorage.getItem('kalyan_gs_url_v2')||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem('kalyan_gs_url_v2',u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
+  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
   window.gsPost=function(type, rows){
     var u=gsUrl(); if(!u||!rows||!rows.length) return;
     try{ fetch(u,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:type,rows:rows})}).catch(function(){}); }catch(e){}
@@ -6488,11 +6489,11 @@ window.testSheetNow=function(){
 </script>
 
 <script>/* VER51: purana (deleted) URL phone me pada ho to auto naya URL lagao */
-try{ var _old='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'; var _new='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'; var _cur=localStorage.getItem('kalyan_gs_url_v2'); if(_cur===_old){ localStorage.setItem('kalyan_gs_url_v2', _new); } }catch(e){}
+try{ var _old='https://script.google.com/macros/s/AKfycbz4umuOERqDftZ7gFPsh4ampcVSOuzLJQb3FPUAWSoMfcTjuPypelHV68gNXyyus4ZC/exec'; var _new='https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec'; var _cur=localStorage.getItem('kalyan_gs_url_v2'); if(_cur===_old){ localStorage.setItem('kalyan_gs_url_v2', _new); } }catch(e){}
 </script>
 
 <script>/* VER52: URL STORE - naya URL file + phone dono me pakka save */
-try{ localStorage.setItem('kalyan_gs_url_v2','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'); }catch(e){}
+try{ localStorage.setItem('kalyan_gs_url_v2','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec'); }catch(e){}
 </script>
 
 <script>/* VER53: SETTING > SUBMENU > SHEET CONNECT */
@@ -6518,7 +6519,7 @@ window.closeDb=function(){ var b=document.getElementById('dbBox'); if(b) b.style
 window.saveDb=function(){ var u=document.getElementById('dbUrl').value.trim(); var k=document.getElementById('dbKey').value.trim(); var s=document.getElementById('dbStatus'); if(!u||!k){ if(s) s.textContent='⚠️ URL aur Anon Key dono dalo'; return; } try{ localStorage.setItem('kalyan_sb_url',u); localStorage.setItem('kalyan_sb_key',k); }catch(e){ if(s) s.textContent='⛔ Save nahi hua - storage band hai'; return; } try{ if(typeof _sbClient!=='undefined') _sbClient=null; }catch(e){} if(s) s.textContent='✅ Save ho gaya! Ab CONNECTION TEST dabao'; };
 window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.textContent='⏳ Test ho raha hai...'; var sb=null; try{ sb=getSB(); }catch(e){} if(!sb){ if(s) s.textContent='⛔ Saved URL/Key nahi mile - pehle CONNECT KARO dabao'; return; } try{ sbFetch(sb,'orders?select=order_no&limit=1','GET').then(function(res){ if(s) s.textContent=res&&res.ok?'✅ CONNECTED! Database kaam kar raha hai':'⚠️ Jawab aaya par ok nahi - Status: '+(res?res.status:'?')+' - Key/URL check karo'; }).catch(function(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); }); }catch(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); } };
 </script>
-<script>(function(){ try{ var oldU=localStorage.getItem('kalyan_sb_url')||''; var oldK=localStorage.getItem('kalyan_sb_key')||''; if(oldU!=='https://lqfjdphopabjwzbggekp.supabase.co'||!oldK){ localStorage.setItem('kalyan_sb_url','https://lqfjdphopabjwzbggekp.supabase.co'); localStorage.setItem('kalyan_sb_key','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk'); } }catch(e){} })();</script><script>try{if(localStorage.getItem('kalyan_gs_url')=='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'){localStorage.setItem('kalyan_gs_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');} if(localStorage.getItem('sheet_url')=='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'){localStorage.setItem('sheet_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');}}catch(e){}</script><script>
+<script>(function(){ try{ var oldU=localStorage.getItem('kalyan_sb_url')||''; var oldK=localStorage.getItem('kalyan_sb_key')||''; if(oldU!=='https://lqfjdphopabjwzbggekp.supabase.co'||!oldK){ localStorage.setItem('kalyan_sb_url','https://lqfjdphopabjwzbggekp.supabase.co'); localStorage.setItem('kalyan_sb_key','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk'); } }catch(e){} })();</script><script>try{if(localStorage.getItem('kalyan_gs_url')=='https://script.google.com/macros/s/AKfycbzG74raSbvCDTW6vjdR0_O3CH7L641Rwx9wBC8fg25Pm-20ewTbNvgHSxnItNINfVoF/exec'){localStorage.setItem('kalyan_gs_url','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec');} if(localStorage.getItem('sheet_url')=='https://script.google.com/macros/s/AKfycbzG74raSbvCDTW6vjdR0_O3CH7L641Rwx9wBC8fg25Pm-20ewTbNvgHSxnItNINfVoF/exec'){localStorage.setItem('sheet_url','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec');}}catch(e){}</script><script>
 /* VER68 PWA: service worker register + install button */
 (function(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
@@ -6558,7 +6559,7 @@ function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return 
 function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function num(x){ var n=parseFloat(x); return isNaN(n)?0:n; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
-function gsUrl(){ try{ var u=localStorage.getItem(GSK)||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem(GSK,u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
+function gsUrl(){ try{ return localStorage.getItem(GSK)||''; }catch(e){ return ''; } }
 function clean(o){ var r={}; Object.keys(o).forEach(function(k){ if(o[k]!==undefined) r[k]=o[k]; }); return r; }
 function logp(t){ var el=document.getElementById('ss69Log'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
 
@@ -7262,7 +7263,7 @@ if(typeof oSave==='function'){
   var busy=false;
   function $(id){ return document.getElementById(id); }
   function log(t){ var el=$('ucLog'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
-  function gsUrl(){ try{ var u=localStorage.getItem('kalyan_gs_url_v2')||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem('kalyan_gs_url_v2',u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
+  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
   function sb(){ try{ return getSB(); }catch(e){ return null; } }
   function dbGet(path,extra){ var s=sb(); if(!s) return Promise.reject(new Error('Database connect nahi')); var h={apikey:s.key,Authorization:'Bearer '+s.key}; for(var k in (extra||{})) h[k]=extra[k]; return fetch(s.url+'/rest/v1/'+path,{headers:h}); }
   function dbCount(t){ return dbGet(t+'?select=*&limit=1',{Prefer:'count=exact'}).then(function(r){ var m=(r.headers.get('content-range')||'').match(/\/(\d+)$/); return m?parseInt(m[1],10):-1; }).catch(function(){ return -1; }); }
@@ -7629,15 +7630,6 @@ if(typeof oSave==='function'){
   var _rh=window.renderHistory;
   if(typeof _rh==='function'){ window.renderHistory=function(){ var r=_rh.apply(this,arguments); try{ enhance(); }catch(e){ console.warn('VER81 hist',e); } return r; }; }
   window.KE81={ts:ts,diff:diff,enhance:enhance,state:S,_dayLabel:dayLabel};
-})();
-</script>
-<script>
-/* KE_x5f_VER82: permanent Sheet URL */
-(function(){
-  var U='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec';
-  var K='kalyan_gs_url_v2';
-  try{ localStorage.setItem(K,U); }catch(e){}
-  try{ window.DEFAULT_GS_URL=U; window.GS_URL=U; }catch(e){}
 })();
 </script>
 </body>
