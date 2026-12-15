@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER83: page no-overlap + order delete sheet + permanent sheet URL -->
+<!-- KE_x5f_VER83: CUSTOMER DETAIL FORM = preview format (Live Location upar, Location apne aap, saaf address preview, duplicate address band) -->
+<!-- KE_x5f_VER82: LIVE LOCATION high accuracy (best GPS fix, cached nahi) + saaf address mapping + suggestion me lamba kachra address nahi -->
 <!-- KE_x5f_VER81: HISTORY date-time wise + SYNC BAAKI + MODIFICATION LOG -->
 <!-- KE_x5f_VER80: CUSTOMER DELETE FIX (Database + Sheet se bhi delete, wapas nahi aata) -->
 <!-- KE_x5f_VER79: address1 ki 'poori copy' ab database/Sheet ko wapas nahi jati (stale phone data se bachav) -->
@@ -386,6 +387,12 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
     <select id="asType" class="inp" style="margin-top:6px"><option value="">-- Type chuno --</option><option value="WS">WS (Wholesale)</option><option value="RETAIL" selected>RETAIL</option><option value="SUPPLIER">SUPPLIER</option></select>
     <label style="font-size:14px;font-weight:700">Mobile Number *</label>
     <input id="asMobile" class="inp" placeholder="Mobile Number * (10 digit)" inputmode="numeric" maxlength="10" oninput="checkAddShopForm()" style="margin-top:6px">
+    <div style="font-size:13px;font-weight:800;color:#1565C0;margin-top:6px">📍 Pehle Live Location lo — neeche ka address apne aap bhar jayega</div>
+    <div style="display:flex;gap:6px;align-items:center;margin:10px 0 12px;flex-wrap:wrap">
+      <button type="button" onclick="autoFillLiveLocation()" style="background:#1565C0;color:#fff;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700">📍 Live Location Lo</button>
+      <button type="button" onclick="autoFillFromPincode()" style="background:#6A1B9A;color:#fff;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700">📮 PIN se bharo</button>
+      <span id="asLocStatus" style="font-size:11px;color:#555"></span>
+    </div>
     <label style="font-size:14px;font-weight:700">Address 1 *</label>
     <input id="asAddr1" class="inp" placeholder="Address 1" oninput="checkAddShopForm()" style="margin-top:6px">
     <label style="font-size:14px;font-weight:700">Address 2</label>
@@ -393,13 +400,8 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
     <p style="font-size:12px;color:#888;margin:-6px 0 12px">Enter at least one of Address 1 or Address 2</p>
     <label style="font-size:14px;font-weight:700">Landmark</label>
     <input id="asLandmark" class="inp" placeholder="Landmark" style="margin-top:6px">
-    <label style="font-size:14px;font-weight:700">Location / Full Address</label>
+    <label style="font-size:14px;font-weight:700">Location / Full Address <span style="font-weight:500;color:#777;font-size:12px">(apne aap banta hai)</span></label>
     <input id="asLocation" class="inp" placeholder="Full location / area description" style="margin-top:6px">
-    <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
-      <button type="button" onclick="autoFillLiveLocation()" style="background:#1565C0;color:#fff;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700">📍 Live Location Lo</button>
-      <button type="button" onclick="autoFillFromPincode()" style="background:#6A1B9A;color:#fff;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700">📮 PIN se bharo</button>
-      <span id="asLocStatus" style="font-size:11px;color:#555"></span>
-    </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
       <div>
         <label style="font-size:14px;font-weight:700">PIN Code</label>
@@ -414,12 +416,13 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
     <input id="asArea" class="inp" placeholder="Area / Locality / Mohalla" style="margin-top:6px">
     <label style="font-size:14px;font-weight:700">Village / Ward</label>
     <input id="asVillage" class="inp" placeholder="Village / Ward / Colony" style="margin-top:6px">
-    <label style="font-size:14px;font-weight:700">Beat</label>
-    <input id="asBeat" class="inp" placeholder="Beat" style="margin-top:6px">
     <label style="font-size:14px;font-weight:700">District *</label>
     <input id="asDistrict" class="inp" placeholder="District *" oninput="checkAddShopForm()" style="margin-top:6px">
     <label style="font-size:14px;font-weight:700">State *</label>
     <input id="asState" class="inp" placeholder="State *" oninput="checkAddShopForm()" style="margin-top:6px">
+    <label style="font-size:14px;font-weight:700">Beat</label>
+    <input id="asBeat" class="inp" placeholder="Beat" style="margin-top:6px">
+    <div id="asPreview" style="display:none;background:#E8F5E9;border:1.5px solid #1A8A3A;border-radius:10px;padding:10px;margin:4px 0 10px;font-size:13px;line-height:1.5;color:#14532D"></div>
     <div id="asErr" style="color:#D32F2F;font-size:13px;font-weight:700;min-height:18px;margin-bottom:8px"></div>
     <button id="asSaveBtn" onclick="saveAddShop()" disabled style="width:100%;background:#ccc;color:#fff;border:none;padding:16px;border-radius:12px;font-size:18px;font-weight:900">✅ SAVE AND EXIT</button>
     <button onclick="closeAddShopPage()" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border:none;border:1.5px solid #ccc;padding:14px;border-radius:12px;font-size:16px;font-weight:700;margin-top:10px">✖ BACK</button>
@@ -466,7 +469,7 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <input id="npMrp" class="inp" placeholder="MRP * (jaise: 10)" inputmode="decimal">
 <input id="npRate" class="inp" placeholder="Sale Rate * (jaise: 8)" inputmode="decimal">
 <input id="npCase" class="inp" placeholder="1 Case me kitne Pcs? * (jaise: 144)" inputmode="numeric">
-<select id="npUnit" class="inp"><option value="UNIT">UNIT (Pcs)</option><option value="JAR">JAR</option></select>
+<select id="npUnit" class="inp"><option value="UNIT">UNIT (Pcs)</option><option value="JAR">JAR</option><option value="KG">KG</option></select>
 <input id="npHsn" class="inp" placeholder="HSN Code (optional, jaise: 220110)" inputmode="numeric">
 <div id="npErr" style="color:#D32F2F;font-size:14px;display:none;margin-bottom:8px"></div>
 <button class="sheetBtn" onclick="addProduct()">✅ ADD PRODUCT</button>
@@ -1204,7 +1207,7 @@ function openGate(){
 <script>
 var SHEET_KEY='kalyan_orders_v1';
 var GS_KEY='kalyan_gs_url_v2';
-var DEFAULT_GS_URL='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec';
+var DEFAULT_GS_URL='https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec';
 safeCall(function(){ if(!localStorage.getItem(GS_KEY)) localStorage.setItem(GS_KEY, DEFAULT_GS_URL); });
 function getOrders(){try{return JSON.parse(localStorage.getItem(SHEET_KEY)||'[]')}catch(e){return[]}}
 function nextOrderNo(){
@@ -1276,36 +1279,15 @@ function deleteOrder(orderNo){
   var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]')}catch(e){arr=[]}
   var o=null; for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===orderNo){ o=arr[i]; break; } }
   if(!o){ alert('Order not found'); return; }
-  if(!confirm('🗑️ Order DELETE karein?\n\nOrder No: '+orderNo+'\nShop: '+(o.shop||'')+'\nTotal: Rs '+(o.total||0)+'\n\nPhone + Database + Sheet se hat jayega.\nYe wapas nahi aayega!')) return;
+  if(!confirm('🗑️ Order DELETE karein?\n\nOrder No: '+orderNo+'\nShop: '+(o.shop||'')+'\nTotal: Rs '+(o.total||0)+'\n\nYe wapas nahi aayega!')) return;
   var kept=arr.filter(function(x){return x.orderNo!==orderNo;});
   safeCall(function(){ localStorage.setItem('kalyan_orders_v1', JSON.stringify(kept)); });
   try{ var sm=JSON.parse(localStorage.getItem('kalyan_synced_v1')||'{}'); delete sm[orderNo]; localStorage.setItem('kalyan_synced_v1', JSON.stringify(sm)); }catch(e){}
-  try{
-    var sb=getSB();
-    if(sb){
-      var no=encodeURIComponent(orderNo);
-      sbFetch(sb, 'orders?order_no=eq.'+no, 'DELETE').catch(function(){});
-      sbFetch(sb, 'order_items?order_no=eq.'+no, 'DELETE').catch(function(){});
-      try{ sbFetch(sb, 'payments?order_no=eq.'+no, 'DELETE').catch(function(){}); }catch(e2){}
-    }
-  }catch(e){}
-  try{
-    var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:''); }catch(e3){ u=''; }
-    if(u){
-      ['orders','order_items','payments'].forEach(function(t){
-        try{
-          fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},
-            body:JSON.stringify({action:'delete',table:t,key:'order_no',value:String(orderNo)})
-          }).catch(function(){});
-        }catch(e4){}
-      });
-    }
-  }catch(e){}
-  try{ if(typeof _restoreStockFromItems==='function' && o.items) _restoreStockFromItems(o.items); }catch(e){}
+  try{ var sb=getSB(); if(sb) sbFetch(sb, 'orders?order_no=eq.'+encodeURIComponent(orderNo), 'DELETE').catch(function(){}); }catch(e){}
   renderHistory();
   renderVasuli();
   updateSyncBadge();
-  alert('✅ Order deleted: '+orderNo+'\n(Phone + Database + Sheet)');
+  alert('✅ Order deleted: '+orderNo);
 }
 /* ===== MODIFY ORDER ===== */
 function parseOrderItems(itemsStr){
@@ -1389,7 +1371,7 @@ function renderSheet(){
   tb.innerHTML=arr.map(function(o){return '<tr><td><b>'+(o.orderNo||'-')+'</b></td><td>'+o.dt+'</td><td><b>'+o.shop+'</b></td><td>'+o.mobile+'</td><td>'+o.items+'</td><td><b>Rs '+o.total+'</b></td><td>'+o.units+'</td></tr>'}).join('');
   var u=''; try{u=localStorage.getItem(GS_KEY)||DEFAULT_GS_URL}catch(e){u=DEFAULT_GS_URL} document.getElementById('gsUrl').value=u;
 }
-function openSheet(){ try{ hideMainPagesForDetail(); }catch(_ke){} renderSheet(); document.getElementById('sheetBox').classList.add('open');}
+function openSheet(){renderSheet(); document.getElementById('sheetBox').classList.add('open');}
 function closeSheet(){document.getElementById('sheetBox').classList.remove('open');}
 function saveGsUrl(){var u=document.getElementById('gsUrl').value.trim(); if(u && !(u.indexOf('https://script.google.com/macros/s/')===0 && u.slice(-5)==='/exec')){ alert('⚠️ Sahi Web App URL daalo - https://script.google.com/macros/s/.../exec'); return; } safeCall(function(){ localStorage.setItem(GS_KEY,u||DEFAULT_GS_URL) }); alert(u?'Google Sheet connect ho gayi! Ab har naya order wahan bhi jayega.':'Google Sheet URL hata di gayi.'); try{ if(typeof gsFlushQueue==='function') gsFlushQueue(); }catch(e){} }
 function downloadCSV(){
@@ -1403,7 +1385,6 @@ function clearSheet(){if(!confirm('Kya sab saved orders delete karne hain? (Phon
 
 <script>
 function showTab(t){
-  try{ hideMainPagesForDetail(); }catch(e){}
   try{ if(t==='admin' && boxAllowed('stats')){ var _ds=document.querySelector('#adminPage .adminStats'); if(_ds) _ds.style.display=''; } }catch(e){}
   try{var _asp=document.getElementById('addShopPage'); if(_asp) _asp.style.display='none'; var _clp=document.getElementById('customerListPage'); if(_clp) _clp.style.display='none';}catch(e){}
   closeMenus(); closeAdminMenu();
@@ -1447,7 +1428,7 @@ function downloadHistCSV(){var arr=[];safeCall(function(){ arr=JSON.parse(localS
 
 <script>
 (function(){
-var GS_URL="https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec";
+var GS_URL="https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec";
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
 /* === SHEET CATEGORY CLEANER - Sheet ke hisab se nayi category === */
@@ -2208,7 +2189,7 @@ function backToReportsHub(){ KE._repType='hub'; var dp=document.getElementById('
 
 
 function getOrderByNo(no){ var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');}catch(e){arr=[];} for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===no) return arr[i]; } return null; }
-function hideMainPagesForDetail(){var ids=['orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage','addPage','removePage','cloudPage','syncPage','backupPage','newPage','modifyDeletePage','modifyProductPage','shopInfoPage','historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage','sheetSyncPage','updateCenterPage','customerViewPage','custTagPage','photoZoomPage','billPage'];ids.forEach(function(id){var e=document.getElementById(id);if(!e)return;try{e.classList.remove('show');}catch(x){}e.style.display='none';});try{document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){el.style.display='none';});}catch(e){}try{var sb=document.getElementById('sheetBox');if(sb)sb.classList.remove('open');}catch(e){}try{var ol=document.getElementById('orderOptionsList');if(ol)ol.style.display='none';}catch(e){}try{var pm=document.getElementById('payModal');if(pm)pm.style.display='none';}catch(e){}try{if(typeof closeAdminMenu==='function')closeAdminMenu();}catch(e){}try{if(typeof closeMenus==='function')closeMenus();}catch(e){}}function keOpenPage(id){hideMainPagesForDetail();var e=document.getElementById(id);if(e){e.style.display='block';try{e.classList.add('show');}catch(x){}}try{window.scrollTo(0,0);}catch(e){}return e;}window.keHideAllPages=hideMainPagesForDetail;window.keOpenPage=keOpenPage;
+function hideMainPagesForDetail(){ ['orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage','addPage','removePage','cloudPage','syncPage','backupPage','__removed_setting__','newPage','modifyDeletePage','modifyProductPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); ['historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','shopInfoPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); /* FRESH SCREEN: Order page (product list + bottom bar) bhi chhupao, taaki naya page purane ke upar overlap na kare. Wapas showTab('order') se aata hai. */ try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){} }
 function openOrderDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Order not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('orderDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){} var bal=Math.max(0,(parseFloat(o.total)||0)-(parseFloat(o.paidAmt)||0)); var body=document.getElementById('orderDetailBody'); if(!body) return; body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="color:#1A8A3A;font-size:18px">Order No: '+repEsc(o.orderNo||'-')+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br><span style="font-size:12px;color:#666">'+repEsc(o.dt||'')+'</span><br><br><span style="font-size:14px">'+repEsc(o.items||'')+'</span><br><br><b>Total: '+repMoney(o.total)+' | '+o.units+' Unit</b><br><span>Payment: '+(o.paid?'FULL PAID':'CREDIT - Balance '+repMoney(bal))+'</span><br><span>Stage: '+stageLabel(o)+'</span></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">OPTIONS FOR THIS ORDER</p><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openModifyOrder(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">MODIFY ORDER</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openBill(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">BILL PRINT</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="advanceStage(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">AGLA STAGE</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="deleteOrder(this.dataset.no)" style="width:100%;background:#FFEBEE;color:#D32F2F;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">DELETE ORDER</button></div>'; }
 function openBillDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Bill not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('billDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){} var tt=parseFloat(o.total)||0, pd=parseFloat(o.paidAmt)||0; if(o.paid) pd=tt; var bal=Math.max(0,tt-pd); var hist=''; try{ (o.payments||[]).forEach(function(pp){ hist+='<div style="border-bottom:1px solid #eee;padding:6px 0;font-size:13px">Rs '+pp.amount+' | '+(pp.mode||'')+' | '+(pp.receivedBy||'-')+' | Receipt: '+(pp.receiptNo||'-')+'</div>'; }); }catch(e){} var body=document.getElementById('billDetailBody'); if(!body) return; body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="color:#FF7A00;font-size:18px">Bill - Order No: '+repEsc(o.orderNo||'-')+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br><span style="font-size:12px;color:#666">'+repEsc(o.dt||'')+'</span><br><br><span style="font-size:14px">'+repEsc(o.items||'')+'</span></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px"><div style="background:#E8F5E9;border-radius:12px;padding:12px"><span style="font-size:12px">Total</span><br><b>'+repMoney(tt)+'</b></div><div style="background:#fff;border-radius:12px;padding:12px"><span style="font-size:12px">Paid</span><br><b>'+repMoney(pd)+'</b></div><div style="background:#FFEBEE;border-radius:12px;padding:12px"><span style="font-size:12px">Balance</span><br><b style="color:#D32F2F">'+repMoney(bal)+'</b></div></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">PAYMENT HISTORY</p>'+(hist||'<p style="color:#888;font-size:13px">No payment entries yet.</p>')+'</div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">OPTIONS FOR THIS BILL</p><button data-no="'+repEsc(o.orderNo||'')+'" onclick="addPartPayment(this.dataset.no)" style="width:100%;background:#FF7A00;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">ADD PART PAYMENT</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="markPaid(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">MARK FULL PAID</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openBill(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">BILL PRINT</button></div>'; }
 function openDeliveryDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Order not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('deliveryDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){} var body=document.getElementById('deliveryDetailBody'); if(!body) return; var loc=''; try{ loc=shopLocHtml(o); }catch(e){ loc=''; } body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="font-size:18px">'+stageLabel(o)+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br>Order No: '+repEsc(o.orderNo||'-')+' | Total: '+repMoney(o.total)+'<br><span style="font-size:14px">'+repEsc(o.items||'')+'</span>'+loc+(o.driver?'<br>Driver: '+repEsc(o.driver)+' | Helper: '+repEsc(o.helper||'-'):'')+'</div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">DELIVERY STAGES</p><p style="font-size:13px;margin:0">Order - Godown - Packing - Out for Delivery - Delivered</p><p style="font-size:13px;margin:8px 0 0">Abhi: <b>'+stageLabel(o)+'</b></p></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><button data-no="'+repEsc(o.orderNo||'')+'" onclick="advanceStage(this.dataset.no); openDeliveryDetailPage(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">AGLA STAGE</button></div>'; }
@@ -2609,7 +2590,7 @@ function closeSalesmanManage(){ KE._editingSalesmanId=''; var _smId2=document.ge
 function showDashboardStats(){ safeCall(function(){ renderNewDash(); }); if(!boxAllowed('stats')){ boxSettingAlert(); return; } hideAllAdminBoxes(); var st=document.querySelector('#adminPage .adminStats'); if(st){ st.style.display=''; try{ st.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){} } }
 function showRecentOrders(){ if(!boxAllowed('recent')){ boxSettingAlert(); return; } hideAllAdminBoxes(); var l=document.getElementById('adminList'); if(l){ l.style.display=''; try{ l.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){} } }
 function toggleSubMenu(e,id){ if(e) e.stopPropagation(); var el=document.getElementById(id); if(!el) return; var w=el.parentElement; var was=w.classList.contains('open'); document.querySelectorAll('#adminMenuPanel .subWrap').forEach(function(s){ s.classList.remove('open'); }); if(!was) w.classList.add('open'); }
-function openBackupSection(){ closeAdminMenu(); try{ hideMainPagesForDetail(); }catch(_ke){} var pg=document.getElementById('backupPage'); if(pg) pg.style.display='block'; var bk=document.getElementById('bkId'); if(bk){ try{ bk.scrollIntoView({behavior:'smooth', block:'start'}); bk.focus(); }catch(e){} } }
+function openBackupSection(){ closeAdminMenu(); var pg=document.getElementById('backupPage'); if(pg) pg.style.display='block'; var bk=document.getElementById('bkId'); if(bk){ try{ bk.scrollIntoView({behavior:'smooth', block:'start'}); bk.focus(); }catch(e){} } }
 function menuRemove(w){
   closeMenus();
   if(w==='order') showTab('history');
@@ -2929,7 +2910,7 @@ function backupRestore(inp){
 
 <script>
 function salesmanAddShop(){ openAddShopPage(); }
-function openAddShopPage(){ try{ hideMainPagesForDetail(); }catch(_ke){}
+function openAddShopPage(){
   ['asShopName','asMobile','asAddr1','asAddr2','asLandmark','asLocation','asPincode','asCity','asArea','asVillage','asBeat','asDistrict','asState'].forEach(function(id){var el=document.getElementById(id); if(el) el.value='';}); var _ls=document.getElementById('asLocStatus'); if(_ls) _ls.innerText='';
   var err=document.getElementById('asErr'); if(err) err.innerText='';
   var _apt=document.getElementById('asPageTitle'); if(_apt) _apt.textContent='\uD83C\uDFEA Add New Shop'; /* v39: naya jod rahe hain to title naya wala */
@@ -2962,8 +2943,8 @@ function saveAddShop(){
   try{ var _map={asShopName:shop.shopName,asAddr1:shop.address1,asAddr2:shop.address2,asLandmark:shop.landmark,asLocation:shop.location,asPincode:shop.pincode,asCity:shop.city,asArea:shop.area,asVillage:shop.village,asBeat:shop.beat,asDistrict:shop.district,asState:shop.state}; Object.keys(_map).forEach(function(id){ var el=document.getElementById(id); if(el) el.value=_map[id]; }); }catch(e){}
   var _editMob=KE._editingShopMobile||'';
   try{ var list=JSON.parse(localStorage.getItem('kalyan_shops_v1')||'[]'); if(_editMob){ var _fi=-1; for(var _si=0;_si<list.length;_si++){ if(list[_si].mobile===_editMob){ _fi=_si; break; } } if(_fi>=0) list[_fi]=shop; } else list.push(shop); localStorage.setItem('kalyan_shops_v1', JSON.stringify(list)); }catch(e){}
-  try{ var clist=JSON.parse(localStorage.getItem('kalyan_customers_v1')||'[]'); var _caddr=[shop.address1,shop.address2,shop.landmark,shop.area,shop.village,shop.city,shop.location,shop.beat,shop.district,shop.state,shop.pincode].filter(Boolean).join(', '); if(_editMob){ var _ci=-1; for(var _cj=0;_cj<clist.length;_cj++){ if(clist[_cj].mobile===_editMob){ _ci=_cj; break; } } if(_ci>=0){ clist[_ci].name=shop.name; clist[_ci].addr=_caddr; } else clist.push({name:shop.name, mobile:shop.mobile, addr:_caddr, gst:''}); localStorage.setItem('kalyan_customers_v1', JSON.stringify(clist)); } else if(!clist.find(function(c){return c.mobile===shop.mobile;})){ clist.push({name:shop.name, mobile:shop.mobile, addr:_caddr, gst:''}); localStorage.setItem('kalyan_customers_v1', JSON.stringify(clist)); } }catch(e){}
-  try{ if(typeof pushCustomerToSb==='function') pushCustomerToSb({name:shop.name, mobile:shop.mobile, addr:[shop.address1,shop.address2,shop.landmark,shop.location,shop.beat,shop.district,shop.state].filter(Boolean).join(', '), gst:''}); }catch(e){} safeCall(function(){ pushShopToSb(shop); });
+  try{ var clist=JSON.parse(localStorage.getItem('kalyan_customers_v1')||'[]'); var _caddr=keComposeAddr(shop); if(_editMob){ var _ci=-1; for(var _cj=0;_cj<clist.length;_cj++){ if(clist[_cj].mobile===_editMob){ _ci=_cj; break; } } if(_ci>=0){ clist[_ci].name=shop.name; clist[_ci].addr=_caddr; } else clist.push({name:shop.name, mobile:shop.mobile, addr:_caddr, gst:''}); localStorage.setItem('kalyan_customers_v1', JSON.stringify(clist)); } else if(!clist.find(function(c){return c.mobile===shop.mobile;})){ clist.push({name:shop.name, mobile:shop.mobile, addr:_caddr, gst:''}); localStorage.setItem('kalyan_customers_v1', JSON.stringify(clist)); } }catch(e){}
+  try{ if(typeof pushCustomerToSb==='function') pushCustomerToSb({name:shop.name, mobile:shop.mobile, addr:keComposeAddr(shop), gst:''}); }catch(e){} safeCall(function(){ pushShopToSb(shop); });
   if(!_editMob){ try{ localStorage.setItem(GATE_KEY, JSON.stringify({shop:shop.name, mobile:shop.mobile})); }catch(e){} safeCall(function(){ if(typeof applyGate==='function') applyGate(shop.name, shop.mobile); }); }
   alert(_editMob ? '✅ Customer UPDATED!\n'+shop.name : '✅ Shop Saved!\n'+shop.name);
   var p=document.getElementById('addShopPage'); if(p) p.style.display='none';
@@ -3061,7 +3042,7 @@ function onCustomerSelect(){
 </script>
 
 <script>
-function openCustomerList(){ try{ hideMainPagesForDetail(); }catch(_ke){}
+function openCustomerList(){
   KE._custListMode=''; /* v39: normal list - har customer pe ORDER button */
   var _ct=document.getElementById('custListTitle'); if(_ct) _ct.textContent='\uD83D\uDC65 Customer List';
   try{document.querySelectorAll('.wrap, #orderBottom').forEach(function(e){e.style.display='none';});}catch(e){}
@@ -3074,7 +3055,7 @@ function openCustomerList(){ try{ hideMainPagesForDetail(); }catch(_ke){}
   window.scrollTo(0,0);
 }
 function closeCustomerList(){ var p=document.getElementById('customerListPage'); if(p) p.style.display='none'; if(KE._custListMode==='modify'){ KE._custListMode=''; var md=document.getElementById('modifyDeletePage'); if(md) md.style.display='block'; try{window.scrollTo(0,0);}catch(e){} } else { showTab('order'); } } /* v39: MODIFY list se BACK = MODIFY/DELETE page pe wapas */
-function openModifyCustomerList(){ try{ hideMainPagesForDetail(); }catch(_ke){} /* v39 FIX: MENU > MODIFY > CUSTOMER pe ab asli MODIFY list - har customer pe EDIT + DELETE */
+function openModifyCustomerList(){ /* v39 FIX: MENU > MODIFY > CUSTOMER pe ab asli MODIFY list - har customer pe EDIT + DELETE */
   KE._custListMode='modify';
   var _ct=document.getElementById('custListTitle'); if(_ct) _ct.textContent='\u270F\uFE0F MODIFY CUSTOMER';
   try{document.querySelectorAll('.wrap, #orderBottom').forEach(function(e){e.style.display='none';});}catch(e){}
@@ -3901,16 +3882,23 @@ function _asFill(id, val, force){
   if(force || !el.value.trim()) el.value=val;
 }
 function _asApplyDetailedAddress(a, disp, force){
+  /* VER82: Live location se address saaf bharta hai. Address1=sadak/mohalla, Address2=area, Landmark=asli landmark,
+     Location=chhota saaf address (Tahsil / India jaisa kachra nahi). Jo field aapne khud bhara hai use nahi badalta. */
   a=a||{};
   var road=[a.house_number, a.road || a.pedestrian || a.path].filter(Boolean).join(' ');
   var area=a.neighbourhood || a.suburb || a.residential || a.quarter || a.city_block || a.hamlet || '';
   var village=a.village || a.town || a.municipality || a.city_district || a.ward || '';
   var city=a.city || a.town || a.municipality || a.county || '';
-  var district=a.state_district || a.county || a.city_district || a.district || city || '';
+  var district=a.state_district || a.county || a.district || city || '';
   var state=a.state || '';
   var pin=a.postcode || '';
-  var landmark=a.amenity || a.building || a.shop || a.tourism || area || '';
-  _asFill('asAddr1', road, force);
+  var landmark=a.amenity || a.building || a.shop || a.tourism || '';
+  var clean=function(s){ return String(s||'').replace(/\s*\bTahsil\b/ig,'').replace(/\s*\bTehsil\b/ig,'').trim(); };
+  city=clean(city); district=clean(district); village=clean(village);
+  var addr1=road || area || village;
+  var addr2=(road && area) ? area : ((road||area) && village && village!==city ? village : '');
+  _asFill('asAddr1', addr1, force);
+  _asFill('asAddr2', addr2, force);
   _asFill('asLandmark', landmark, force);
   _asFill('asArea', area, force);
   _asFill('asVillage', village, force);
@@ -3918,43 +3906,60 @@ function _asApplyDetailedAddress(a, disp, force){
   _asFill('asDistrict', district, force);
   _asFill('asState', state, force);
   if(pin){ var pe=document.getElementById('asPincode'); if(pe && (force || !pe.value.trim())) pe.value=String(pin).replace(/\\D/g,'').slice(0,6); }
+  var parts=[]; [road, area, village, city, state].forEach(function(x){ x=String(x||'').trim(); if(x && parts.indexOf(x)<0) parts.push(x); });
+  var line=parts.join(', ')+(pin?' '+pin:'');
   var locEl=document.getElementById('asLocation');
-  if(locEl && disp && (force || !locEl.value.trim() || (KE._liveLocText && locEl.value.trim()===KE._liveLocText))){
-    locEl.value = window.titleCase ? window.titleCase(disp) : disp;
+  if(locEl && line.trim() && (force || !locEl.value.trim() || (KE._liveLocText && locEl.value.trim()===KE._liveLocText))){
+    locEl.value = window.titleCase ? window.titleCase(line) : line;
   }
-  // compose a rich location line if still empty
-  if(locEl && !locEl.value.trim()){
-    var parts=[area||village, city, district, state, pin].filter(Boolean);
-    if(parts.length) locEl.value = window.titleCase ? window.titleCase(parts.join(', ')) : parts.join(', ');
-  }
+}
+/* VER82: GPS ki sabse sahi reading chunta hai (watchPosition, purani/cached location nahi), accuracy dikhata hai.
+   Accuracy 150 m se kharab ho to galat address nahi bharta - khule me jaake dobara dabane ko kehta hai. */
+function _keBestFix(onProgress, done, fail){
+  /* nayi request aate hi purani band (page khulte hi auto + button dabane par do watch saath na chalein) */
+  try{ if(window.__keFixCancel) window.__keFixCancel(); }catch(e){}
+  var best=null, wid=null, finished=false, t0=Date.now();
+  window.__keFixCancel=function(){ if(finished) return; finished=true; try{ if(wid!==null) navigator.geolocation.clearWatch(wid); }catch(e){} clearTimeout(tm); };
+  function finish(){ if(finished) return; finished=true; try{ if(wid!==null) navigator.geolocation.clearWatch(wid); }catch(e){} clearTimeout(tm); if(window.__keFixCancel&&finished) window.__keFixCancel=null; if(best) done(best); else fail({code:3}); }
+  var tm=setTimeout(finish, 18000);
+  try{
+    wid=navigator.geolocation.watchPosition(function(pos){
+      var acc=pos.coords.accuracy||9999;
+      if(!best || acc<best.coords.accuracy) best=pos;
+      try{ onProgress(acc, best.coords.accuracy); }catch(e){}
+      if(best.coords.accuracy<=20 || (best.coords.accuracy<=50 && Date.now()-t0>8000)) finish();
+    }, function(err){ if(best) finish(); else { finished=true; clearTimeout(tm); try{ navigator.geolocation.clearWatch(wid); }catch(e){} fail(err); } },
+    {enableHighAccuracy:true, maximumAge:0, timeout:15000});
+  }catch(e){ finished=true; clearTimeout(tm); fail(e); }
 }
 function autoFillLiveLocation(){
   var st=document.getElementById('asLocStatus');
   if(!('geolocation' in navigator)){ if(st) st.innerText='⚠️ This phone has no GPS'; return; }
-  if(st) st.innerText='⏳ Getting live location...';
-  try{
-    navigator.geolocation.getCurrentPosition(function(pos){
-      var lat=pos.coords.latitude, lon=pos.coords.longitude;
-      KE._liveLoc={lat:lat, lon:lon};
+  if(st) st.innerText='⏳ GPS pakad raha hoon... (khule me khade raho)';
+  _keBestFix(function(acc,bestAcc){ if(st) st.innerText='⏳ GPS pakad raha hoon... abhi ±'+Math.round(bestAcc)+' m'; }, function(pos){
+      var lat=pos.coords.latitude, lon=pos.coords.longitude, acc=Math.round(pos.coords.accuracy||0);
+      KE._liveLoc={lat:lat, lon:lon, acc:acc};
       KE._liveLocText=lat.toFixed(6)+', '+lon.toFixed(6);
-      if(st) st.innerText='📍 GPS found: '+KE._liveLocText+' — address nikaal rahe hain...';
       var locEl=document.getElementById('asLocation');
-      if(locEl && !locEl.value.trim()) locEl.value=KE._liveLocText;
-      if(navigator.onLine===false){ if(st) st.innerText='📍 GPS mil gaya. Internet nahi — address baad me bharo.'; return; }
+      if(acc>150){
+        if(st) st.innerText='⚠️ GPS abhi sahi nahi (±'+acc+' m). Khule me jaake 10-20 second ruko aur dobara dabao. Galat address nahi bhara.';
+        return;
+      }
+      if(st) st.innerText='📍 GPS mil gaya (±'+acc+' m): '+KE._liveLocText+' — address nikaal rahe hain...';
+      if(navigator.onLine===false){ if(st) st.innerText='📍 GPS mil gaya (±'+acc+' m). Internet nahi — address baad me bharo.'; return; }
       (window.keFetch||fetch)('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+lat+'&lon='+lon+'&addressdetails=1&zoom=18&accept-language=en', {headers:{'Accept':'application/json'}}, 12000)
       .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
       .then(function(data){
         var a=(data&&data.address)||{};
         var disp=(data&&data.display_name)||'';
         _asApplyDetailedAddress(a, disp, false);
-        if(st) st.innerText='✅ Live location + detailed address auto-filled';
+        if(st) st.innerText='✅ Live location (±'+acc+' m) + address auto-filled. Galat lage to field khud theek karo.';
         try{ checkAddShopForm(); }catch(e){}
       })
-      .catch(function(){ if(st) st.innerText='📍 GPS mil gaya (internet se address nahi aaya)'; });
-    }, function(err){
-      if(st) st.innerText='⚠️ Location not found — phone me Location ON karo, phir dabao';
-    }, {enableHighAccuracy:true, timeout:12000, maximumAge:30000});
-  }catch(e){ if(st) st.innerText='⚠️ Location not found'; }
+      .catch(function(){ if(st) st.innerText='📍 GPS mil gaya (±'+acc+' m) par internet se address nahi aaya'; });
+  }, function(err){
+      if(st) st.innerText='⚠️ Location not found — phone me Location ON (High accuracy) karo, phir dabao';
+  });
 }
 function onPincodeInput(){
   var pe=document.getElementById('asPincode'); if(!pe) return;
@@ -4783,7 +4788,7 @@ body.salesman-view #adminMenuDrop{display:none !important}
         navigator.geolocation.getCurrentPosition(
           function(p){ if(done) return; done=true; clearTimeout(t); res({lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6)}); },
           function(){ if(done) return; done=true; clearTimeout(t); res(null); },
-          {enableHighAccuracy:true, timeout:8000, maximumAge:30000});
+          {enableHighAccuracy:true, timeout:15000, maximumAge:0});
       }catch(e){ if(!done){ done=true; clearTimeout(t); res(null); } }
     });
   }
@@ -6432,7 +6437,7 @@ window.getUpiId=function(){try{return localStorage.getItem('kalyan_upi_v1')||'';
 
 <script>/* VER46: 7-TAB SCHEMA - Orders, OrderItems, Customers, Products, Payments, SalesmanTravel, LoginHistory */
 (function(){
-  function gsUrl(){ try{ var u=localStorage.getItem('kalyan_gs_url_v2')||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem('kalyan_gs_url_v2',u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
+  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
   window.gsPost=function(type, rows){
     var u=gsUrl(); if(!u||!rows||!rows.length) return;
     try{ fetch(u,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:type,rows:rows})}).catch(function(){}); }catch(e){}
@@ -6487,11 +6492,11 @@ window.testSheetNow=function(){
 </script>
 
 <script>/* VER51: purana (deleted) URL phone me pada ho to auto naya URL lagao */
-try{ var _old='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'; var _new='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'; var _cur=localStorage.getItem('kalyan_gs_url_v2'); if(_cur===_old){ localStorage.setItem('kalyan_gs_url_v2', _new); } }catch(e){}
+try{ var _old='https://script.google.com/macros/s/AKfycbz4umuOERqDftZ7gFPsh4ampcVSOuzLJQb3FPUAWSoMfcTjuPypelHV68gNXyyus4ZC/exec'; var _new='https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec'; var _cur=localStorage.getItem('kalyan_gs_url_v2'); if(_cur===_old){ localStorage.setItem('kalyan_gs_url_v2', _new); } }catch(e){}
 </script>
 
 <script>/* VER52: URL STORE - naya URL file + phone dono me pakka save */
-try{ localStorage.setItem('kalyan_gs_url_v2','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'); }catch(e){}
+try{ localStorage.setItem('kalyan_gs_url_v2','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec'); }catch(e){}
 </script>
 
 <script>/* VER53: SETTING > SUBMENU > SHEET CONNECT */
@@ -6517,7 +6522,7 @@ window.closeDb=function(){ var b=document.getElementById('dbBox'); if(b) b.style
 window.saveDb=function(){ var u=document.getElementById('dbUrl').value.trim(); var k=document.getElementById('dbKey').value.trim(); var s=document.getElementById('dbStatus'); if(!u||!k){ if(s) s.textContent='⚠️ URL aur Anon Key dono dalo'; return; } try{ localStorage.setItem('kalyan_sb_url',u); localStorage.setItem('kalyan_sb_key',k); }catch(e){ if(s) s.textContent='⛔ Save nahi hua - storage band hai'; return; } try{ if(typeof _sbClient!=='undefined') _sbClient=null; }catch(e){} if(s) s.textContent='✅ Save ho gaya! Ab CONNECTION TEST dabao'; };
 window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.textContent='⏳ Test ho raha hai...'; var sb=null; try{ sb=getSB(); }catch(e){} if(!sb){ if(s) s.textContent='⛔ Saved URL/Key nahi mile - pehle CONNECT KARO dabao'; return; } try{ sbFetch(sb,'orders?select=order_no&limit=1','GET').then(function(res){ if(s) s.textContent=res&&res.ok?'✅ CONNECTED! Database kaam kar raha hai':'⚠️ Jawab aaya par ok nahi - Status: '+(res?res.status:'?')+' - Key/URL check karo'; }).catch(function(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); }); }catch(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); } };
 </script>
-<script>(function(){ try{ var oldU=localStorage.getItem('kalyan_sb_url')||''; var oldK=localStorage.getItem('kalyan_sb_key')||''; if(oldU!=='https://lqfjdphopabjwzbggekp.supabase.co'||!oldK){ localStorage.setItem('kalyan_sb_url','https://lqfjdphopabjwzbggekp.supabase.co'); localStorage.setItem('kalyan_sb_key','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk'); } }catch(e){} })();</script><script>try{if(localStorage.getItem('kalyan_gs_url')=='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'){localStorage.setItem('kalyan_gs_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');} if(localStorage.getItem('sheet_url')=='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec'){localStorage.setItem('sheet_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');}}catch(e){}</script><script>
+<script>(function(){ try{ var oldU=localStorage.getItem('kalyan_sb_url')||''; var oldK=localStorage.getItem('kalyan_sb_key')||''; if(oldU!=='https://lqfjdphopabjwzbggekp.supabase.co'||!oldK){ localStorage.setItem('kalyan_sb_url','https://lqfjdphopabjwzbggekp.supabase.co'); localStorage.setItem('kalyan_sb_key','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk'); } }catch(e){} })();</script><script>try{if(localStorage.getItem('kalyan_gs_url')=='https://script.google.com/macros/s/AKfycbzG74raSbvCDTW6vjdR0_O3CH7L641Rwx9wBC8fg25Pm-20ewTbNvgHSxnItNINfVoF/exec'){localStorage.setItem('kalyan_gs_url','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec');} if(localStorage.getItem('sheet_url')=='https://script.google.com/macros/s/AKfycbzG74raSbvCDTW6vjdR0_O3CH7L641Rwx9wBC8fg25Pm-20ewTbNvgHSxnItNINfVoF/exec'){localStorage.setItem('sheet_url','https://script.google.com/macros/s/AKfycbzVAej6Zyp_dcp3HMdtV3fAsWaN-PqWHteMMVPp5V8ur2xapAriPSU9ESfAi7GVHUlb/exec');}}catch(e){}</script><script>
 /* VER68 PWA: service worker register + install button */
 (function(){
   if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
@@ -6557,7 +6562,7 @@ function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return 
 function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function num(x){ var n=parseFloat(x); return isNaN(n)?0:n; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
-function gsUrl(){ try{ var u=localStorage.getItem(GSK)||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem(GSK,u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
+function gsUrl(){ try{ return localStorage.getItem(GSK)||''; }catch(e){ return ''; } }
 function clean(o){ var r={}; Object.keys(o).forEach(function(k){ if(o[k]!==undefined) r[k]=o[k]; }); return r; }
 function logp(t){ var el=document.getElementById('ss69Log'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
 
@@ -7099,7 +7104,7 @@ if(typeof oSave==='function'){
   function pools(){
     if(_pc && Date.now()-_pt<4000) return _pc;
     var P={name:new Map(),addr:new Map(),landmark:new Map(),area:new Map(),beat:new Map(),city:new Map(),village:new Map(),district:new Map(),state:new Map()};
-    function add(k,v,sub){ v=String(v==null?'':v).replace(/\s+/g,' ').trim(); if(!v||v.length<2||/^[0-9\s\/\-.,]+$/.test(v)) return; var key=v.toLowerCase(), m=P[k], o=m.get(key); if(o){ o.c++; if(sub&&!o.sub) o.sub=sub; } else m.set(key,{v:v,c:1,sub:sub||''}); }
+    function add(k,v,sub){ v=String(v==null?'':v).replace(/\s+/g,' ').trim(); if(!v||v.length<2||/^[0-9\s\/\-.,]+$/.test(v)) return; if((k==='addr'||k==='landmark'||k==='area')&&(v.length>60||/\b(Tahsil|India)\b/.test(v))) return; var key=v.toLowerCase(), m=P[k], o=m.get(key); if(o){ o.c++; if(sub&&!o.sub) o.sub=sub; } else m.set(key,{v:v,c:1,sub:sub||''}); }
     LS('kalyan_shops_v1',[]).forEach(function(s){ add('name',s.shopName||s.name,s.mobile); add('addr',s.address1); add('addr',s.address2); add('landmark',s.landmark); add('area',s.location); add('area',s.area); add('beat',s.beat); add('city',s.city); add('village',s.village); add('district',s.district); add('state',s.state); });
     LS('kalyan_customers_v1',[]).forEach(function(c){ add('name',c.name||c.shopName,c.mobile); add('beat',c.beat); add('area',c.location); add('area',c.area); add('city',c.city); add('district',c.district); add('state',c.state); });
     var tg=LS('kalyan_custtags_v1',{}); Object.keys(tg).forEach(function(m){ var t=tg[m]||{}; add('beat',t.beat); add('area',t.area); });
@@ -7261,7 +7266,7 @@ if(typeof oSave==='function'){
   var busy=false;
   function $(id){ return document.getElementById(id); }
   function log(t){ var el=$('ucLog'); if(el){ el.textContent+=t+'\n'; el.scrollTop=el.scrollHeight; } }
-  function gsUrl(){ try{ var u=localStorage.getItem('kalyan_gs_url_v2')||''; if(!u){ u=(typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||(typeof GS_URL!=='undefined'?GS_URL:''); if(u) try{ localStorage.setItem('kalyan_gs_url_v2',u); }catch(x){} } return u; }catch(e){ return (typeof DEFAULT_GS_URL!=='undefined'?DEFAULT_GS_URL:'')||''; } }
+  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
   function sb(){ try{ return getSB(); }catch(e){ return null; } }
   function dbGet(path,extra){ var s=sb(); if(!s) return Promise.reject(new Error('Database connect nahi')); var h={apikey:s.key,Authorization:'Bearer '+s.key}; for(var k in (extra||{})) h[k]=extra[k]; return fetch(s.url+'/rest/v1/'+path,{headers:h}); }
   function dbCount(t){ return dbGet(t+'?select=*&limit=1',{Prefer:'count=exact'}).then(function(r){ var m=(r.headers.get('content-range')||'').match(/\/(\d+)$/); return m?parseInt(m[1],10):-1; }).catch(function(){ return -1; }); }
@@ -7631,11 +7636,58 @@ if(typeof oSave==='function'){
 })();
 </script>
 <script>
-/* KE permanent Sheet URL */
+/* KE_x5f_VER83: CUSTOMER DETAIL FORM - address ka preview format
+   Location = Address1, Area, Village, City, State PIN (apne aap, jab tak aap khud na badlo)
+   'Address (as saved)' preview dikhta hai - customer list me wahi saaf address jayega (duplicate / Tahsil / India nahi) */
 (function(){
-  var U='https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec';
-  try{ localStorage.setItem('kalyan_gs_url_v2',U); }catch(e){}
-  try{ window.DEFAULT_GS_URL=U; window.GS_URL=U; }catch(e){}
+  'use strict';
+  function val(id){ var e=document.getElementById(id); return e?String(e.value||'').replace(/\s+/g,' ').trim():''; }
+  function clean(s){ return String(s||'').replace(/\s*\b(Tahsil|Tehsil)\b/ig,'').replace(/^[,\s]+|[,\s]+$/g,'').trim(); }
+  function uniq(list){ var seen=[],out=[]; list.forEach(function(x){ x=clean(x); if(!x) return; var k=x.toLowerCase(); if(k==='india'||seen.indexOf(k)>=0) return; seen.push(k); out.push(x); }); return out; }
+  /* customer list / database me jane wala saaf address */
+  window.keComposeAddr=function(s){
+    s=s||{}; var pin=String(s.pincode||'').replace(/\D/g,'').slice(0,6);
+    var parts=uniq([s.address1,s.address2,s.landmark,s.area,s.village,s.city,s.district,s.state]);
+    var out=parts.join(', ');
+    return pin?(out?out+' '+pin:pin):out;
+  };
+  /* Location field ki line: Address1, Area, Village, City, State PIN */
+  function locLine(){
+    var parts=uniq([val('asAddr1'),val('asArea'),val('asVillage'),val('asCity'),val('asState')]);
+    var pin=val('asPincode').replace(/\D/g,'').slice(0,6);
+    var l=parts.join(', '); return pin?(l?l+' '+pin:pin):l;
+  }
+  function autoLoc(){
+    var el=document.getElementById('asLocation'); if(!el) return;
+    var line=locLine(), cur=el.value.trim();
+    if(!cur || cur===el._keAutoLoc || (window.KE&&KE._liveLocText&&cur===KE._liveLocText)){
+      if(line){ el.value=window.titleCase?window.titleCase(line):line; el._keAutoLoc=el.value.trim(); }
+    }
+  }
+  function preview(){
+    var box=document.getElementById('asPreview'); if(!box) return;
+    var T=function(x){ return window.titleCase?window.titleCase(x):x; };
+    var a=window.keComposeAddr({address1:T(val('asAddr1')),address2:T(val('asAddr2')),landmark:T(val('asLandmark')),area:T(val('asArea')),village:T(val('asVillage')),city:T(val('asCity')),district:T(val('asDistrict')),state:T(val('asState')),pincode:val('asPincode')});
+    if(!a){ box.style.display='none'; return; }
+    box.style.display='block';
+    var b=val('asBeat');
+    box.innerHTML='📮 <b>Address (customer list me aise dikhega):</b><br>'+a.replace(/[<>&]/g,'')+(b?'<br>🛣️ Beat: '+b.replace(/[<>&]/g,''):'');
+  }
+  function refresh(){ autoLoc(); preview(); }
+  var IDS=['asAddr1','asAddr2','asLandmark','asArea','asVillage','asCity','asDistrict','asState','asPincode','asBeat'];
+  function bind(){
+    IDS.forEach(function(id){ var e=document.getElementById(id); if(!e||e._ke83) return; e._ke83=1; e.addEventListener('input',refresh); e.addEventListener('change',refresh); e.addEventListener('blur',refresh); });
+    var l=document.getElementById('asLocation'); if(l&&!l._ke83){ l._ke83=1; l.addEventListener('input',function(){ if(l.value.trim()!==l._keAutoLoc) l._keAutoLoc=''; preview(); }); }
+  }
+  /* live location / PIN se field bharne ke baad bhi Location + preview theek ho */
+  var _ap=window._asApplyDetailedAddress;
+  if(typeof _ap==='function'){ window._asApplyDetailedAddress=function(){ var r=_ap.apply(this,arguments); try{ var el=document.getElementById('asLocation'); if(el&&el.value.trim()) el._keAutoLoc=el.value.trim(); autoLoc(); preview(); }catch(e){} return r; }; }
+  var _pc=window.autoFillFromPincode;
+  if(typeof _pc==='function'){ window.autoFillFromPincode=function(){ var r=_pc.apply(this,arguments); setTimeout(function(){ try{ refresh(); }catch(e){} },1500); return r; }; }
+  var _oa=window.openAddShopPage;
+  if(typeof _oa==='function'){ window.openAddShopPage=function(){ var r=_oa.apply(this,arguments); try{ var l=document.getElementById('asLocation'); if(l) l._keAutoLoc=''; bind(); preview(); }catch(e){} return r; }; }
+  window.KE83={locLine:locLine,refresh:refresh,preview:preview};
+  bind(); setInterval(bind,2000);
 })();
 </script>
 </body>

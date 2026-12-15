@@ -1,5 +1,5 @@
 /**
- * KALYAN ENTERPRISES - Google Sheet <-> Supabase (VER81) - FIXED
+ * KALYAN ENTERPRISES - Google Sheet <-> Supabase (VER83) - FIXED
  * Har tab ka naam aur har column ka naam DATABASE ke table/column jaisa hi hai.
  *
  * SETUP (ek baar):
@@ -160,7 +160,7 @@ function doGet(e) {
     if (p.action === 'keys' && SCHEMA[p.table]) {
       return json_({ok: true, table: p.table, keys: keys_(p.table)});
     }
-    return json_({ok: true, app: 'kalyan-ver81', tables: Object.keys(SCHEMA)});
+    return json_({ok: true, app: 'kalyan-ver83', tables: Object.keys(SCHEMA)});
   } catch (err) {
     return json_({ok: false, error: String(err)});
   }
