@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- KE_x5f_VER85: Product URL ab product card par photo bhi dikhata hai (img + photo_url dono) -->
+<!-- KE_x5f_VER84: WhatsApp msg me Address 1 + unit me KG + Product URL (New/Modify product, Database photo_url) -->
 <!-- KE_x5f_VER83: CUSTOMER DETAIL FORM = preview format (Live Location upar, Location apne aap, saaf address preview, duplicate address band) -->
 <!-- KE_x5f_VER82: LIVE LOCATION high accuracy (best GPS fix, cached nahi) + saaf address mapping + suggestion me lamba kachra address nahi -->
 <!-- KE_x5f_VER81: HISTORY date-time wise + SYNC BAAKI + MODIFICATION LOG -->
@@ -469,8 +471,9 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <input id="npMrp" class="inp" placeholder="MRP * (jaise: 10)" inputmode="decimal">
 <input id="npRate" class="inp" placeholder="Sale Rate * (jaise: 8)" inputmode="decimal">
 <input id="npCase" class="inp" placeholder="1 Case me kitne Pcs? * (jaise: 144)" inputmode="numeric">
-<select id="npUnit" class="inp"><option value="UNIT">UNIT (Pcs)</option><option value="JAR">JAR</option><option value="KG">KG</option></select>
+<select id="npUnit" class="inp"><option value="UNIT">UNIT (Pcs)</option><option value="JAR">JAR</option><option value="KG">KG (Kilogram)</option></select>
 <input id="npHsn" class="inp" placeholder="HSN Code (optional, jaise: 220110)" inputmode="numeric">
+<input id="npUrl" class="inp" placeholder="Product URL / Photo link (optional, https://...)" inputmode="url" autocapitalize="none" autocomplete="off">
 <div id="npErr" style="color:#D32F2F;font-size:14px;display:none;margin-bottom:8px"></div>
 <button class="sheetBtn" onclick="addProduct()">✅ ADD PRODUCT</button>
 <button class="sheetBtn" onclick="backFromAddProduct()" style="background:#fff;color:#D32F2F;border:1.5px solid #D32F2F;margin-top:8px">⬅ BACK</button>
@@ -1074,7 +1077,7 @@ function confirmOrderSummary(){
   var paidAmt=0; /* CREDIT ONLY — koi payment nahi */
   var orderNo=p.editNo || nextOrderNo(); /* Order No AB banega */
   var payReceiptNo='';
-  var lines=['*KALYAN ENTERPRISES - NEW ORDER*','*Order No:* '+orderNo,'','*Shop:* '+p.shop,'*Mobile:* '+p.mobile,''];
+  var lines=['*KALYAN ENTERPRISES - NEW ORDER*','*Order No:* '+orderNo,'','*Shop:* '+p.shop,'*Mobile:* '+p.mobile].concat(keAddr1Line(p.mobile,p.shop),['']);
   if(p.salesman) lines.push('*Salesman:* '+p.salesman,'');
   var _items=[], _toDec=[];
   items.forEach(function(it){
@@ -1294,7 +1297,7 @@ function parseOrderItems(itemsStr){
   var out=[];
   String(itemsStr||'').split(' | ').forEach(function(ch){
     if(!ch || ch.indexOf('Scheme:')===0) return;
-    var m=ch.match(/^(.+?) - (\d+) (UNIT|CASE|JAR|PCS)(?: \((\d+)[^)]*\))?/);
+    var m=ch.match(/^(.+?) - (\d+) (UNIT|CASE|JAR|PCS|KG)(?: \((\d+)[^)]*\))?/);
     if(!m) return;
     var rm=ch.match(/@\s*([\d.]+)/); var sm=ch.match(/Scheme:\s*(.*)$/);
     var _nm=(m[1]||'').replace(/\s*\(FREE\)\s*$/,'').trim(); /* v19: FREE product ka stock naam se match kare - '(FREE)' hatao */
@@ -1946,6 +1949,7 @@ function showAdminSection(which){ if(which==='add' && !boxAllowed('add')){ boxSe
   else { r.style.display='block'; a.style.display='none'; renderRemoveList(); }
 }
 function openAddProductForm(){ /* v41: Add Product form full page - dashboard ke peeche daba nahi rahega */
+  try{ var _u=document.getElementById('npUrl'); if(_u) _u.value=''; }catch(e){}
   showAdminPageForBox(); hideAllAdminBoxes();
   var a=document.getElementById('adminAddSection'); if(a){ a.style.display='block'; a.classList.add('fullPage'); }
   var r=document.getElementById('adminRemoveSection'); if(r) r.style.display='none';
@@ -1981,10 +1985,12 @@ function addProduct(){
   var unit=document.getElementById('npUnit').value;
   var hsn=document.getElementById('npHsn').value.trim();
   var err=document.getElementById('npErr');
+  var url=((document.getElementById('npUrl')||{}).value||'').trim(); if(url&&/^www\./i.test(url)) url='https://'+url;
+  if(url&&(!/^https?:\/\/\S+$/i.test(url)||url.length>500)){ err.style.display='block'; err.innerText='⚠️ Product URL galat hai (https:// se shuru hona chahiye)'; return; }
   if(!name || !cat || !mrp || !rate){ err.style.display='block'; err.innerText='⚠️ Enter Name, Category, MRP and Rate'; return; }
   if(!KE._editingProductName && getCatalog().find(function(p){return p.name.toLowerCase()===name.toLowerCase();})){ err.style.display='block'; err.innerText='❌ This product already exists!'; return; }
   var list=getCustomProducts();
-  var _np={cat:cat,name:name,mrp:mrp,rate:rate,caseQty:cq,casePrice:Math.round(rate*cq),unitLabel:unit,hsn:hsn}; if(KE._editingProductName){ var _pi=-1; for(var _pj=0;_pj<list.length;_pj++){ if(list[_pj].name.toLowerCase()===name.toLowerCase()){ _pi=_pj; break; } } if(_pi>=0) list[_pi]=_np; else list.push(_np); } else list.push(_np);
+  var _np={cat:cat,name:name,mrp:mrp,rate:rate,caseQty:cq,casePrice:Math.round(rate*cq),unitLabel:unit,hsn:hsn,photoUrl:url,img:url}; if(KE._editingProductName){ var _pi=-1; for(var _pj=0;_pj<list.length;_pj++){ if(list[_pj].name.toLowerCase()===name.toLowerCase()){ _pi=_pj; break; } } if(_pi>=0) list[_pi]=_np; else list.push(_np); } else list.push(_np);
   safeCall(function(){ localStorage.setItem(CP_KEY, JSON.stringify(list)); });
   err.style.display='none';
   rebuildCatalog();
@@ -2429,10 +2435,10 @@ function parseBillItems(itemsStr, total){
   var parts=(itemsStr||'').split(' | ').filter(function(s){return s.trim();});
   var cat={}; try{ getCatalog().forEach(function(p){ cat[p.name.toLowerCase()]=p; }); }catch(e){}
   var lines=parts.map(function(s){
-    var m=s.match(/^(.+?) - (\d+) CASE \((\d+) (UNIT|JAR|PCS)\)(?: @ ([\d.]+))?$/);
+    var m=s.match(/^(.+?) - (\d+) CASE \((\d+) (UNIT|JAR|PCS|KG)\)(?: @ ([\d.]+))?$/);
     var name='', qtyTxt='', units=0, rate=0, hsn='';
     if(m){ name=m[1].trim(); qtyTxt=m[2]+' CASE ('+m[3]+' '+m[4]+')'; units=parseInt(m[2])*parseInt(m[3]); rate=m[5]?parseFloat(m[5]):0; }
-    else { var m2=s.match(/^(.+?) - (\d+) (UNIT|JAR|PCS)(?: @ ([\d.]+))?$/); if(m2){ name=m2[1].trim(); qtyTxt=m2[2]+' '+m2[3]; units=parseInt(m2[2]); rate=m2[4]?parseFloat(m2[4]):0; } else { name=s; qtyTxt=''; units=0; rate=0; } }
+    else { var m2=s.match(/^(.+?) - (\d+) (UNIT|JAR|PCS|KG)(?: @ ([\d.]+))?$/); if(m2){ name=m2[1].trim(); qtyTxt=m2[2]+' '+m2[3]; units=parseInt(m2[2]); rate=m2[4]?parseFloat(m2[4]):0; } else { name=s; qtyTxt=''; units=0; rate=0; } }
     var prod=cat[name.toLowerCase()];
     if(!rate && prod) rate=parseFloat(prod.rate)||0;
     if(prod && prod.hsn) hsn=prod.hsn;
@@ -2514,7 +2520,7 @@ function shareBillFromPreview(){
   var pv=KE._billPreview; if(!pv||!pv.o) return;
   var o=pv.o;
   var lines=parseBillItems(o.items, parseFloat(o.total)||0);
-  var msg=['*KALYAN ENTERPRISES - BILL*','*Invoice No:* '+(o.orderNo||'-'),'*Date:* '+(o.dt||''),'','*Shop:* '+o.shop,'*Mobile:* '+o.mobile,''];
+  var msg=['*KALYAN ENTERPRISES - BILL*','*Invoice No:* '+(o.orderNo||'-'),'*Date:* '+(o.dt||''),'','*Shop:* '+o.shop,'*Mobile:* '+o.mobile].concat(keAddr1Line(o.mobile,o.shop),['']);
   if(o.salesman) msg.push('*Salesman:* '+o.salesman,'');
   lines.forEach(function(l){ msg.push('\u2022 '+l.name+' - '+l.qtyTxt+' = Rs '+l.amount.toFixed(2)); });
   var total=parseFloat(o.total)||0;
@@ -6384,7 +6390,7 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
     if(!pp){ alert("Product not found"); return; }
     KE._addProductFrom="edit"; openAddProductForm(); KE._editingProductName=name;
     var set=function(id,v){var el=document.getElementById(id);if(el)el.value=(v==null?"":v);};
-    set("npName",pp.name); set("npCat",pp.cat); set("npMrp",pp.mrp); set("npRate",pp.rate); set("npCase",pp.caseQty||""); set("npHsn",pp.hsn||"");
+    set("npName",pp.name); set("npCat",pp.cat); set("npMrp",pp.mrp); set("npRate",pp.rate); set("npCase",pp.caseQty||""); set("npHsn",pp.hsn||""); set("npUrl",pp.photoUrl||pp.img||pp.photo_url||"");
     var un=document.getElementById("npUnit");
     if(un){ var uv=pp.unitLabel||"UNIT", ok=false; for(var i=0;i<un.options.length;i++){if(un.options[i].value===uv)ok=true;} if(!ok){var op=document.createElement("option");op.value=uv;op.textContent=uv;un.appendChild(op);} un.value=uv; }
     var nm=document.getElementById("npName"); if(nm) nm.disabled=true;
@@ -6674,7 +6680,7 @@ function shopRow(s){
   return clean({shop_name:s.shopName||s.name||'',mobile:m,address1:fullCopy(s.address1,'')?undefined:s.address1,address2:fullCopy(s.address2,'')?undefined:s.address2,landmark:s.landmark,location:nz(s.location)||nz(tg.area),beat:nz(tg.beat)||s.beat,district:s.district,state:s.state,salesman:s.salesman,cust_type:nz(tg.type)||nz(s.type),pincode:s.pincode||'',city:s.city||'',area:s.area||nz(tg.area)||'',village:s.village||''});
 }
 function productRow(p){
-  return {name:p.name||'',cat:p.cat||p.category||'',mrp:num(p.mrp),rate:num(p.rate),case_qty:num(p.caseQty||p.case_qty),unit_label:p.unitLabel||p.unit_label||'UNIT',hsn:p.hsn||'',scheme:p.scheme||'',photo_url:p.img||p.photo_url||'',active:p.active!==false};
+  return {name:p.name||'',cat:p.cat||p.category||'',mrp:num(p.mrp),rate:num(p.rate),case_qty:num(p.caseQty||p.case_qty),unit_label:p.unitLabel||p.unit_label||'UNIT',hsn:p.hsn||'',scheme:p.scheme||'',photo_url:p.photoUrl||p.img||p.photo_url||'',active:p.active!==false};
 }
 function travelRow(r){
   return clean({id:String(r.id||''),travel_date:r.date,salesman:r.salesman,salesman_id:r.salesmanId||'',start_time:r.startTime,start_lat:r.startLat,start_lng:r.startLng,start_km:r.startKm,
@@ -7688,6 +7694,25 @@ if(typeof oSave==='function'){
   if(typeof _oa==='function'){ window.openAddShopPage=function(){ var r=_oa.apply(this,arguments); try{ var l=document.getElementById('asLocation'); if(l) l._keAutoLoc=''; bind(); preview(); }catch(e){} return r; }; }
   window.KE83={locLine:locLine,refresh:refresh,preview:preview};
   bind(); setInterval(bind,2000);
+})();
+</script>
+<script>
+/* KE_x5f_VER84: WhatsApp message me customer ka Address 1 */
+(function(){
+  function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+  function m10(m){ return String(m||'').replace(/\D/g,'').slice(-10); }
+  function bad(v,addr){ v=String(v||'').trim(); if(!v) return true; var a=String(addr||'').trim(); if(a&&v===a) return true; return v.length>60&&/\b(Tahsil|India)\b/.test(v); }
+  window.keAddr1=function(mobile,shop){
+    var m=m10(mobile), s=null, c=null;
+    J('kalyan_shops_v1',[]).forEach(function(x){ if(m&&m10(x.mobile)===m) s=x; });
+    J('kalyan_customers_v1',[]).forEach(function(x){ if(m&&m10(x.mobile)===m) c=x; });
+    var a1=(s&&s.address1)||(c&&c.address1)||'', addr=(c&&c.addr)||'';
+    if(!bad(a1,addr)) return String(a1).trim();
+    /* address1 bhara nahi / poori copy hai: addr ka pehla hissa lo */
+    var first=String(addr||(s&&s.address1)||'').split(',')[0].trim();
+    return /\b(Tahsil|India)\b/.test(first)?'':first;
+  };
+  window.keAddr1Line=function(mobile,shop){ var a=''; try{ a=window.keAddr1(mobile,shop); }catch(e){} return a?['*Address 1:* '+a]:[]; };
 })();
 </script>
 </body>
