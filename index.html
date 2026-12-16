@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- KE_x5f_VER89: Product load repair (cache + Supabase products + Sheet fallback) -->
+<!-- KE_x5f_VER88: Sheet ⇄ Database mutual update (sheetToDb + bothWays) -->
+<!-- KE_x5f_VER87: Products Supabase table `products` se load (kalyan_products_v1 404 fix) + SYNC me product pull -->
 <!-- KE_x5f_VER85: Product URL ab product card par photo bhi dikhata hai (img + photo_url dono) -->
 <!-- KE_x5f_VER84: WhatsApp msg me Address 1 + unit me KG + Product URL (New/Modify product, Database photo_url) -->
 <!-- KE_x5f_VER83: CUSTOMER DETAIL FORM = preview format (Live Location upar, Location apne aap, saaf address preview, duplicate address band) -->
@@ -1518,7 +1521,7 @@ function buildProducts(list){
   order.forEach(function(cat){
     h+='<div class="cat" data-cat="'+esc(cat)+'">'+esc(cat)+'<span style="display:block;font-size:13px;font-weight:700;opacity:.9;margin-top:2px">'+esc(catDetailText(cat))+'</span></div>';
     cats[cat].forEach(function(p){
-      var rate=parseFloat(p.rate)||0; var _stkMap={}; safeCall(function(){ _stkMap=getStock(); }); if(_stkMap[p.name]!=null && (parseInt(_stkMap[p.name])||0)<=0) return; var unitLabel=p.unitLabel||'UNIT'; var mrp=parseFloat(p.mrp)||rate; var cq=parseInt(p.caseQty)||0; var weight=p.weight||''; var scheme=p.scheme||''; var casePrice=p.casePrice||'';
+      var rate=parseFloat(p.rate)||0; var _stkMap={}; safeCall(function(){ _stkMap=getStock(); }); /* VER89: zero-stock hide only when stock map has real tracking data */ if(_stkMap[p.name]!=null && (parseInt(_stkMap[p.name])||0)<=0){ var _anyPos=false; try{ Object.keys(_stkMap).forEach(function(k){ if((parseInt(_stkMap[k])||0)>0) _anyPos=true; }); }catch(e){} if(_anyPos) return; } var unitLabel=p.unitLabel||'UNIT'; var mrp=parseFloat(p.mrp)||rate; var cq=parseInt(p.caseQty)||0; var weight=p.weight||''; var scheme=p.scheme||''; var casePrice=p.casePrice||'';
       var img=''; if(p.img){ img='<img class="pimg" src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async" onclick="openPhotoZoom(this)" onerror="this.style.display=\'none\'">'; }
       var caseBox = cq>0 ? '<div class="box"><label>CASE</label><input class="num case" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="caseinfo">'+cq+' '+unitLabel+' / Case</div><div class="btnrow"><button class="minus" onclick="chg(this,\'c\',-1)">-</button><button class="plus" onclick="chg(this,\'c\',1)">+</button></div></div>' : '<div class="box" style="opacity:.45"><label>CASE</label><div class="num">-</div><small>No Case</small></div>';
       h+='<div class="card" data-cat="'+esc(p.cat)+'" data-name="'+esc(p.name.toLowerCase())+'" data-rate="'+rate+'" data-case="'+cq+'" data-unitlabel="'+unitLabel+'">'+img+'<h3>'+esc(p.name)+(weight?' <small style="color:#888;font-size:13px">('+esc(weight)+')</small>':'')+'</h3>'+'<span class="mrp">MRP Rs '+mrp+'</span> <span class="rate">Rs '+rate.toFixed(2)+'</span>'+(_stkMap[p.name]!=null?'<span style="display:inline-block;background:#E8F5E9;color:#1A8A3A;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800;margin-left:4px">Stock: '+_stkMap[p.name]+'</span>':'')+'<div class="editRow" style="display:flex;gap:6px;margin-top:6px;align-items:center"><label style="font-size:12px;font-weight:800;color:#555;white-space:nowrap">Rate ₹<input class="rateInp" type="number" step="0.01" min="0" value="'+rate+'" oninput="rateChanged(this)" onclick="this.select()" style="width:76px;padding:6px 6px;border:1.5px solid #FF7A00;border-radius:8px;font-size:14px;font-weight:800;margin-left:3px"></label><input class="schemeInp" type="text" placeholder="Scheme, jaise 10+1" value="'+esc(scheme)+'" style="flex:1;padding:6px 8px;border:1.5px solid #ccc;border-radius:8px;font-size:13px"></div>'+'<div class="boxes"><div class="box"><label>'+unitLabel+'</label><input class="num unit" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="btnrow"><button class="minus" onclick="chg(this,\'u\',-1)">-</button><button class="plus" onclick="chg(this,\'u\',1)">+</button></div></div>'+caseBox+'</div></div>';
@@ -1529,23 +1532,112 @@ function buildProducts(list){
 KE.SHEET_PRODUCTS=[];
 /* DB-ONLY PRODUCTS: hardcoded product detail hataya gaya - detail ab Supabase kalyan_products_v1 se aayega */
 async function pullProductsFromDB(showMsg){
-  var sb=null; try{ sb=(typeof getSB==='function')?getSB():null; }catch(e){ sb=null; }
-  if(!sb){ if(showMsg) alert('Supabase connect nahi hai. Admin me URL + Anon Key SAVE karo.'); return 0; }
+  /* VER89: robust product load — local cache → Supabase products → Sheet rows */
+  var CACHE_KEY='kalyan_products_cache_v1';
+  function num(v,d){ v=Number(v); return isNaN(v)?(d||0):v; }
+  function mapRow(r){
+    if(!r) return null;
+    var name=String(r.name||r.product||r.product_name||'').trim();
+    if(!name) return null;
+    var active=r.active;
+    if(active===false || active==='false' || active===0 || active==='0') return null;
+    return {
+      cat:String(r.category||r.cat||'').trim()||'Other',
+      name:name,
+      mrp:num(r.mrp),
+      rate:num(r.rate||r.price),
+      caseQty:num(r.caseQty||r.case_qty||r.caseqty),
+      casePrice:num(r.casePrice||r.case_price||r.caseprice),
+      margin:num(r.margin),
+      marginPct:num(r.marginPct||r.margin_pct||r.marginpct),
+      pktSize:num(r.pktSize||r.pkt_size),
+      pktPerCase:num(r.pktPerCase||r.pkt_per_case),
+      totalPcs:num(r.totalPcs||r.total_pcs),
+      jarRate:num(r.jarRate||r.jar_rate),
+      caseRate:num(r.caseRate||r.case_rate),
+      caseMargin:num(r.caseMargin||r.case_margin),
+      scheme:r.scheme||'',
+      img:r.photo_url||r.photoUrl||r.img||r.image||r.photo||'',
+      weight:r.weight||r.pack_size||'',
+      unitLabel:r.unitLabel||r.unit_label||r.unit||'UNIT',
+      hsn:r.hsn||'',
+      active:true
+    };
+  }
+  function applyList(rows, source){
+    var list=(rows||[]).map(mapRow).filter(Boolean);
+    KE.SHEET_PRODUCTS=list;
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify(list)); }catch(e){}
+    try{
+      if(typeof rebuildCatalog==='function') rebuildCatalog();
+      else if(typeof buildProducts==='function'){ buildProducts(typeof getCatalog==='function'?getCatalog():list); setTimeout(function(){ if(typeof buildChips==='function') buildChips(); },200); }
+      else if(typeof window.buildProducts==='function'){ window.buildProducts(list); }
+    }catch(e){ console.warn('catalog render', e); }
+    try{
+      var el=document.getElementById('prodCount'); if(el) el.innerText=String(document.querySelectorAll('#all .card').length||list.length);
+    }catch(e){}
+    if(showMsg) alert('✅ '+list.length+' product load hue ('+source+')');
+    return list.length;
+  }
+  /* 1) show cache instantly if empty UI */
   try{
-    var res=await sbFetch(sb,'kalyan_products_v1?select=*&order=name.asc&limit=1000','GET');
-    if(!res.ok) throw new Error('Cloud error: '+res.status);
-    var rows=await res.json(); if(!Array.isArray(rows)) rows=[];
-    KE.SHEET_PRODUCTS=rows.map(function(r){
-      var num=function(v,d){ v=Number(v); return isNaN(v)?(d||0):v; };
-      return {cat:r.category||r.cat||'', name:r.name||r.product||r.product_name||'', mrp:num(r.mrp), rate:num(r.rate||r.price), caseQty:num(r.caseQty||r.case_qty||r.caseqty), casePrice:num(r.casePrice||r.case_price||r.caseprice), margin:num(r.margin), marginPct:num(r.marginPct||r.margin_pct||r.marginpct), pktSize:num(r.pktSize||r.pkt_size), pktPerCase:num(r.pktPerCase||r.pkt_per_case), totalPcs:num(r.totalPcs||r.total_pcs), jarRate:num(r.jarRate||r.jar_rate), caseRate:num(r.caseRate||r.case_rate), caseMargin:num(r.caseMargin||r.case_margin), scheme:r.scheme||'', img:r.photo_url||r.photoUrl||r.img||r.image||r.photo||'', weight:r.weight||'', unitLabel:r.unitLabel||r.unit_label||r.unit||''};
-    }).filter(function(x){return x.name;});
-    try{ buildProducts(getCatalog()); setTimeout(function(){ if(typeof buildChips==='function') buildChips(); },300); }catch(e){}
-    if(showMsg) alert('Cloud se '+KE.SHEET_PRODUCTS.length+' product aaye (kalyan_products_v1)');
-    return KE.SHEET_PRODUCTS.length;
-  }catch(e){ if(showMsg) alert('Cloud se product nahi aaye: '+(e&&e.message||e)); return 0; }
+    if(!(KE.SHEET_PRODUCTS&&KE.SHEET_PRODUCTS.length)){
+      var cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'[]');
+      if(Array.isArray(cached)&&cached.length){ applyList(cached, 'phone cache'); }
+    }
+  }catch(e){}
+
+  /* 2) Supabase products table (self-contained credentials) */
+  var sbUrl='', sbKey='';
+  try{
+    sbUrl=(localStorage.getItem('kalyan_sb_url')||'https://lqfjdphopabjwzbggekp.supabase.co').trim().replace(/\/$/,'');
+    sbKey=(localStorage.getItem('kalyan_sb_key')||'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk').trim();
+  }catch(e){}
+  if(!sbUrl) sbUrl='https://lqfjdphopabjwzbggekp.supabase.co';
+  if(!sbKey) sbKey='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk';
+
+  var lastErr=null;
+  try{
+    var headers={'apikey':sbKey,'Authorization':'Bearer '+sbKey,'Accept':'application/json'};
+    var res=await fetch(sbUrl+'/rest/v1/products?select=*&order=name.asc&limit=2000',{method:'GET',headers:headers});
+    if(res.ok){
+      var rows=await res.json();
+      if(Array.isArray(rows)&&rows.length){ return applyList(rows, 'Supabase products'); }
+      lastErr=new Error('Supabase products empty');
+    } else {
+      lastErr=new Error('Supabase HTTP '+res.status);
+    }
+  }catch(e){ lastErr=e; }
+
+  /* 3) Sheet fallback: action=rows */
+  try{
+    var gs=(localStorage.getItem('kalyan_gs_url_v2')||localStorage.getItem('kalyan_gs_url')||'https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec').trim();
+    if(gs){
+      var all=[], off=0, limit=200;
+      for(var guard=0; guard<30; guard++){
+        var rr=await fetch(gs+'?action=rows&table=products&offset='+off+'&limit='+limit);
+        var jj=await rr.json();
+        var part=(jj&&jj.rows)||[];
+        all=all.concat(part);
+        var total=parseInt(jj&&jj.total,10)||0;
+        off += part.length;
+        if(!part.length || off>=total) break;
+      }
+      if(all.length) return applyList(all, 'Google Sheet');
+    }
+  }catch(e){ lastErr=e; }
+
+  if(!(KE.SHEET_PRODUCTS&&KE.SHEET_PRODUCTS.length)){
+    if(showMsg) alert('❌ Product load fail: '+(lastErr&&lastErr.message||'unknown')+'\nInternet / Supabase / Sheet check karo.');
+    return 0;
+  }
+  return KE.SHEET_PRODUCTS.length;
 }
 window.pullProductsFromDB=pullProductsFromDB;
-setTimeout(function(){ try{ pullProductsFromDB(false); }catch(e){} },1500);
+setTimeout(function(){ try{ pullProductsFromDB(false); }catch(e){} },800);
+setTimeout(function(){ try{ if(!(KE.SHEET_PRODUCTS&&KE.SHEET_PRODUCTS.length)) pullProductsFromDB(false); }catch(e){} },3000);
+setTimeout(function(){ try{ if(!(KE.SHEET_PRODUCTS&&KE.SHEET_PRODUCTS.length)) pullProductsFromDB(true); }catch(e){} },7000);
+
 function loadProducts(){ /* Product list hatayi gayi hai - Sheet se products load nahi honge */ }
 safeCall(function(){ buildProducts(getCatalog()); setTimeout(buildChips,300); }); /* v63: khaali catalog bhi render hoga */ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',loadProducts); else loadProducts();
   /* FIX v12: IIFE ke andar qaid helpers ko global karo — bahar ke blocks (Order Summary, customer search, rebuildCatalog) inhe call karte hain */
@@ -1559,7 +1651,7 @@ function toggleProductList(){
   if(a.style.display==='none'){ a.style.display=''; a.scrollIntoView({behavior:'smooth'}); }
   else{ a.scrollIntoView({behavior:'smooth'}); }
 }
-function updateProdCount(){ try{ var n=document.querySelectorAll('.card').length; var el=document.getElementById('prodCount'); if(el&&n) el.innerText=n; }catch(e){} }
+function updateProdCount(){ try{ var n=document.querySelectorAll('#all .card').length; var el=document.getElementById('prodCount'); if(el) el.innerText=n; }catch(e){} }
 setTimeout(updateProdCount,800); setTimeout(updateProdCount,2500);
 setInterval(updateProdCount,2000);
 </script>
@@ -1665,25 +1757,26 @@ function applySearchFilter(){
 
 <script>
 async function doSync(){
-  /* SYNC FIX: pehle ye function bahut patla tha — na guard, na await, na error report.
-     Ab: double-tap guard + sync ko await + error status + hamesha guard clear (finally). */
+  /* VER87 SYNC: pull products from Supabase `products` table + push local changes */
   if(KE._syncing){ if(typeof sbStatus==='function') sbStatus('⏳ Sync already running... please wait', true); return; }
   KE._syncing = true;
   try{
     if(typeof sbStatus==='function') sbStatus('⏳ Syncing... please wait', true);
-    safeCall(function(){ loadProducts(); }); /* stub hai (Sheet se product load band hai) — compat ke liye rakha */
-    safeCall(function(){ pullCustomersSilent(); });
+    safeCall(function(){ if(typeof pullCustomersSilent==='function') pullCustomersSilent(); });
     if(!getSB()){
       if(typeof sbStatus==='function') sbStatus('⛔ Cloud sync ke liye Admin me Supabase URL + Key SAVE karo', false);
-      alert('🔄 Fresh rate load ho gaya. Cloud sync ke liye Admin me Supabase URL + Key SAVE karo.');
+      alert('Cloud sync ke liye Admin me Supabase URL + Key SAVE karo.');
       return;
     }
-    await syncAllToSb(); /* PEHLE fire-and-forget tha — ab await: sync poora hone tak wait, error pakda jayega */
-    updateSyncBadge();
+    var nProd=0;
+    try{ nProd=await pullProductsFromDB(false); }catch(e){ console.warn('product pull', e); }
+    try{ await syncAllToSb(); }catch(e){ console.warn('push sync', e); throw e; }
+    try{ if(typeof updateSyncBadge==='function') updateSyncBadge(); }catch(e){}
+    if(typeof sbStatus==='function') sbStatus('✅ Sync OK — products: '+nProd, true);
   }catch(e){
     if(typeof sbStatus==='function') sbStatus('❌ Sync fail: '+(e&&e.message||e), false);
   }finally{
-    KE._syncing = false; /* error aaye ya na aaye — guard hamesha khulega, SYNC kabhi atakega nahi */
+    KE._syncing = false;
   }
 }
 </script>
@@ -3387,13 +3480,14 @@ async function pullShopsFromSb(showMsg){
   return 0; // v3: shops table cloud me nahi hai - shops sirf PHONE pe
 }
 async function pullAllFromSb(showMsg){
-  var n1=0,n2=0,n3=0;
+  var n1=0,n2=0,n3=0,n4=0;
   try{ n1=await pullOrdersFromSb(false); }catch(e){}
   try{ n2=await pullShopsFromSb(false); }catch(e){}
   try{ n3=await pullCustomersFromSb(false); }catch(e){}
-  if(showMsg) alert('✅ Fetched from cloud - Bill: '+n1+' | Dukaan Location: '+n2+' | Customer: '+n3);
-  renderAdmin();
-  return n1+n2+n3;
+  try{ n4=await pullProductsFromDB(false); }catch(e){}
+  if(showMsg) alert('✅ Fetched from cloud - Bill: '+n1+' | Dukaan: '+n2+' | Customer: '+n3+' | Product: '+n4);
+  try{ renderAdmin(); }catch(e){}
+  return n1+n2+n3+n4;
 }
 function confirmBill(orderNo){
   var arr=getLocalOrders(); var o=null; for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===orderNo){ o=arr[i]; break; } }
@@ -6632,6 +6726,8 @@ window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.tex
   <button type="button" onclick="KE69.check()" style="width:100%;margin-top:10px;padding:14px;border:0;border-radius:12px;background:#1565C0;color:#fff;font-size:16px;font-weight:900">🔍 CHECK KARO</button>
   <button type="button" onclick="KE69.setupSheet()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#6A1B9A;color:#fff;font-size:16px;font-weight:900">🛠️ SHEET KE TABS BANAO (setup)</button>
   <button type="button" onclick="KE69.dbToSheet()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#1A8A3A;color:#fff;font-size:16px;font-weight:900">⬆️ DATABASE → SHEET (sab data bhejo)</button>
+  <button type="button" onclick="KE69.sheetToDb()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#6A1B9A;color:#fff;font-size:16px;font-weight:900">⬇️ SHEET → DATABASE (sab data lao)</button>
+  <button type="button" onclick="KE69.bothWays()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#0D47A1;color:#fff;font-size:16px;font-weight:900">🔁 DONO UPDATE (Sheet ⇄ Database)</button>
   <button type="button" onclick="KE69.phoneToBoth()" style="width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#FF7A00;color:#fff;font-size:16px;font-weight:900">📱 PHONE → DATABASE + SHEET</button>
   <pre id="ss69Log" style="background:#102418;color:#cfe;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;margin-top:10px;min-height:60px"></pre>
   <button type="button" onclick="showTab('admin')" style="width:100%;margin-top:8px;padding:14px;border:2px solid #1A8A3A;border-radius:12px;background:#fff;color:#1A8A3A;font-size:16px;font-weight:900">← BACK</button>
@@ -6925,7 +7021,98 @@ var KE69={
         return step().then(function(){ sheetQueue(t,all); if(!silent) logp('⬆️ '+t+': '+all.length+' row sheet ko bheji'); });
       }).catch(function(e){ if(!silent) logp('⚠️ '+t+': '+e.message); });
     });
-    return chain.then(function(){ try{ localStorage.setItem(AK,String(Date.now())); }catch(e){} if(!silent) logp('✅ Ho gaya. 1 minute baad CHECK KARO dabao.'); });
+    return chain.then(function(){ try{ localStorage.setItem(AK,String(Date.now())); }catch(e){} if(!silent) logp('✅ Database → Sheet ho gaya. 1 minute baad CHECK KARO.'); });
+  },
+  /* VER88: Sheet se rows lao (Apps Script action=rows) */
+  _sheetRows:function(table){
+    var u=gsUrl(); if(!u) return Promise.reject(new Error('Sheet URL nahi hai'));
+    var all=[], off=0, limit=200;
+    var step=function(){
+      return fetch(u+'?action=rows&table='+encodeURIComponent(table)+'&offset='+off+'&limit='+limit)
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          if(!j||j.ok===false) throw new Error((j&&j.error)||'Sheet rows fail');
+          var rows=j.rows||[];
+          rows.forEach(function(x){ all.push(x); });
+          var total=parseInt(j.total,10)||0;
+          off += rows.length;
+          if(rows.length && off<total) return step();
+        });
+    };
+    return step().then(function(){ return all; });
+  },
+  /* conflict key per table for upsert */
+  _conflict:function(t){
+    var s=SCHEMA[t]; if(!s||!s.key||!s.key.length) return 'id';
+    return s.key.join(',');
+  },
+  /* VER88: Sheet → Database (upsert) + local catalog for products/customers/shops */
+  sheetToDb:function(silent){
+    if(!gsUrl()){ if(!silent) logp('❌ Sheet URL nahi hai'); return Promise.resolve(); }
+    var sb=null; try{ sb=getSB(); }catch(e){}
+    if(!sb){ if(!silent) logp('❌ Supabase connect nahi hai'); return Promise.resolve(); }
+    var self=this;
+    var chain=Promise.resolve();
+    TABLES.forEach(function(t){
+      chain=chain.then(function(){
+        return self._sheetRows(t).then(function(rows){
+          if(!rows.length){ if(!silent) logp('⬇️ '+t+': 0 row'); return; }
+          /* clean rows for PostgREST upsert */
+          var clean=rows.map(function(r){
+            var o={};
+            Object.keys(r||{}).forEach(function(k){
+              if(k==='id') return; /* let DB keep/merge by conflict key */
+              var v=r[k];
+              if(v===''||v===null||v===undefined) return;
+              if(typeof v==='string' && (v==='TRUE'||v==='true')) v=true;
+              if(typeof v==='string' && (v==='FALSE'||v==='false')) v=false;
+              o[k]=v;
+            });
+            return o;
+          }).filter(function(r){ return Object.keys(r).length>0; });
+          var conf=self._conflict(t);
+          dbQueue(t, conf, clean);
+          /* mirror important tables into phone localStorage */
+          try{
+            if(t==='products'){
+              KE.SHEET_PRODUCTS = clean.map(function(r){
+                var num=function(v,d){ v=Number(v); return isNaN(v)?(d||0):v; };
+                return {cat:r.cat||r.category||'', name:r.name||'', mrp:num(r.mrp), rate:num(r.rate), caseQty:num(r.case_qty||r.caseQty), unitLabel:r.unit_label||r.unitLabel||'UNIT', scheme:r.scheme||'', img:r.photo_url||r.img||'', hsn:r.hsn||'', active:r.active!==false};
+              }).filter(function(p){ return p.name; });
+              try{ if(typeof rebuildCatalog==='function') rebuildCatalog(); }catch(e){}
+            }
+            if(t==='customers'){
+              var loc=clean.map(function(c){ return {name:c.name||'', mobile:String(c.mobile||''), addr:c.addr||c.address||'', address1:c.address1||'', address2:c.address2||'', beat:c.beat||'', district:c.district||'', state:c.state||'', pincode:c.pincode||'', city:c.city||'', area:c.area||'', village:c.village||'', type:c.cust_type||c.type||''}; }).filter(function(c){return c.mobile;});
+              if(loc.length) localStorage.setItem('kalyan_customers_v1', JSON.stringify(loc));
+            }
+            if(t==='shops'){
+              var sh=clean.map(function(s){ return {shopName:s.shop_name||s.name||'', mobile:String(s.mobile||''), address1:s.address1||'', location:s.location||'', beat:s.beat||'', district:s.district||'', state:s.state||'', pincode:s.pincode||'', city:s.city||'', area:s.area||'', village:s.village||''}; }).filter(function(s){return s.mobile;});
+              if(sh.length) localStorage.setItem('kalyan_shops_v1', JSON.stringify(sh));
+            }
+          }catch(e){ console.warn('local mirror', t, e); }
+          if(!silent) logp('⬇️ '+t+': '+clean.length+' row Database ko bheji');
+        });
+      }).catch(function(e){ if(!silent) logp('⚠️ '+t+': '+(e&&e.message||e)); });
+    });
+    return chain.then(function(){
+      try{ if(typeof KE69._flush==='function') KE69._flush(); }catch(e){}
+      if(!silent) logp('✅ Sheet → Database queue me aa gaya. Thodi der me DB update hoga. CHECK KARO dabao.');
+    });
+  },
+  /* VER88: mutual — DB→Sheet then Sheet→DB (and local products) */
+  bothWays:function(){
+    var self=this;
+    if(!gsUrl()){ logp('❌ Sheet URL nahi hai'); return; }
+    var sb=null; try{ sb=getSB(); }catch(e){}
+    if(!sb){ logp('❌ Supabase connect nahi hai'); return; }
+    logp('🔁 DONO UPDATE shuru... pehle Database → Sheet');
+    return self.dbToSheet(false).then(function(){
+      logp('🔁 Ab Sheet → Database...');
+      return self.sheetToDb(false);
+    }).then(function(){
+      logp('✅ Sheet ⇄ Database update queue complete. 30-60 sec baad CHECK KARO.');
+      try{ if(typeof pullProductsFromDB==='function') pullProductsFromDB(false); }catch(e){}
+    }).catch(function(e){ logp('❌ Mutual sync fail: '+(e&&e.message||e)); });
   },
   phoneToBoth:function(){
     var n=0; getLocalOrders().forEach(function(o,i){ if(o&&o.orderNo){ n++; setTimeout(function(){ try{ window.pushOrderToSb(o); }catch(e){} }, i*200); } });
@@ -7792,5 +7979,27 @@ if(typeof oSave==='function'){
   window.keAddr1Line=function(mobile,shop){ var a=''; try{ a=window.keAddr1(mobile,shop); }catch(e){} return a?['*Address 1:* '+a]:[]; };
 })();
 </script>
-<div style="display:none"><input id="sbUrl"><input id="sbKey"><div id="sbStatus"></div></div><script>try{var u=document.getElementById('sbUrl');if(u&&!u.value)u.value=localStorage.getItem('kalyan_sb_url')||'https://lqfjdphopabjwzbggekp.supabase.co';var k=document.getElementById('sbKey');if(k&&!k.value)k.value=localStorage.getItem('kalyan_sb_key')||'';}catch(e){}</script></body>
+<div style="display:none"><input id="sbUrl"><input id="sbKey"><div id="sbStatus"></div></div><script>try{var u=document.getElementById('sbUrl');if(u&&!u.value)u.value=localStorage.getItem('kalyan_sb_url')||'https://lqfjdphopabjwzbggekp.supabase.co';var k=document.getElementById('sbKey');if(k&&!k.value)k.value=localStorage.getItem('kalyan_sb_key')||'';}catch(e){}</script>
+<script>
+/* VER89: Order tab open hone par products empty hon to dobara lao */
+(function(){
+  var _st=window.showTab;
+  if(typeof _st==='function' && !window._ke89ShowTab){
+    window._ke89ShowTab=1;
+    window.showTab=function(t){
+      var r=_st.apply(this, arguments);
+      try{
+        if(t==='order'){
+          var n=(KE.SHEET_PRODUCTS&&KE.SHEET_PRODUCTS.length)||0;
+          var cards=document.querySelectorAll('#all .card').length;
+          if(!n || !cards){ if(typeof pullProductsFromDB==='function') pullProductsFromDB(false); }
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+})();
+</script>
+
+</body>
 </html>

@@ -1,5 +1,5 @@
 /* KE_x5f_VER86 service worker – index.html + icons cached */
-const CACHE = 'ke-ver86-v1';
+const CACHE = 'ke-ver89-v1';
 const SHELL = [
   './',
   './index.html',
