@@ -6548,21 +6548,79 @@ window.saveDb=function(){ var u=document.getElementById('dbUrl').value.trim(); v
 window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.textContent='⏳ Test ho raha hai...'; var sb=null; try{ sb=getSB(); }catch(e){} if(!sb){ if(s) s.textContent='⛔ Saved URL/Key nahi mile - pehle CONNECT KARO dabao'; return; } try{ sbFetch(sb,'orders?select=order_no&limit=1','GET').then(function(res){ if(s) s.textContent=res&&res.ok?'✅ CONNECTED! Database kaam kar raha hai':'⚠️ Jawab aaya par ok nahi - Status: '+(res?res.status:'?')+' - Key/URL check karo'; }).catch(function(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); }); }catch(e){ if(s) s.textContent='❌ Test fail: '+(e&&e.message||e); } };
 </script>
 <script>(function(){ try{ var oldU=localStorage.getItem('kalyan_sb_url')||''; var oldK=localStorage.getItem('kalyan_sb_key')||''; if(oldU!=='https://lqfjdphopabjwzbggekp.supabase.co'||!oldK){ localStorage.setItem('kalyan_sb_url','https://lqfjdphopabjwzbggekp.supabase.co'); localStorage.setItem('kalyan_sb_key','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxZmpkcGhvcGFiand6YmdnZWtwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzQ1NjgsImV4cCI6MjExMTI1MDU2OH0.AfpfXU5P08hB9T8cavmfTmh_fFaRhffAEQd04j2gxyk'); } }catch(e){} })();</script><script>try{if(!localStorage.getItem('kalyan_gs_url'))localStorage.setItem('kalyan_gs_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');if(!localStorage.getItem('sheet_url'))localStorage.setItem('sheet_url','https://script.google.com/macros/s/AKfycbxYd8ja8WImjcDhR4RSeUp4ZmFjIvae45iAmkxCS4Ca2mpoxfHxt47smMVA3wLaMg7Rew/exec');}catch(e){}</script><script>
-/* VER68 PWA: service worker register + install button */
+/* VER86 PWA: SW + install prompt (safer UI, iOS fallback, gate-aware) */
 (function(){
-  if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
-    window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(e){console.warn('SW fail',e)}); });
+  var dp=null, installed=false, dismissed=false;
+  function isStandalone(){
+    try{
+      return window.matchMedia('(display-mode: standalone)').matches
+        || window.navigator.standalone===true
+        || document.referrer.indexOf('android-app://')===0;
+    }catch(e){ return false; }
   }
-  var dp=null;
-  window.addEventListener('beforeinstallprompt',function(e){
-    e.preventDefault(); dp=e;
-    if(window.matchMedia('(display-mode: standalone)').matches) return;
-    var b=document.createElement('button'); b.id='pwaInstallBtn'; b.textContent='📲 Install App';
-    b.style.cssText='position:fixed;left:12px;bottom:12px;z-index:10001;background:#1A8A3A;color:#fff;border:2px solid #fff;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer';
-    b.onclick=function(){ b.remove(); dp.prompt(); dp=null; };
+  function isIOS(){
+    var ua=navigator.userAgent||'';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  }
+  function gateOpen(){
+    var g=document.getElementById('gate');
+    return g && !g.classList.contains('hidden') && getComputedStyle(g).display!=='none';
+  }
+  function removeBtn(){
+    var b=document.getElementById('pwaInstallBtn'); if(b) b.remove();
+    var h=document.getElementById('pwaInstallHelp'); if(h) h.remove();
+  }
+  function showChromeBtn(){
+    if(installed||isStandalone()||!dp||gateOpen()) return;
+    if(document.getElementById('pwaInstallBtn')) return;
+    var b=document.createElement('button');
+    b.id='pwaInstallBtn'; b.type='button'; b.textContent='📲 Install App';
+    b.style.cssText='position:fixed;top:10px;left:10px;z-index:9500;background:#1A8A3A;color:#fff;border:2px solid #fff;border-radius:999px;padding:10px 14px;font-size:13px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;max-width:46vw';
+    b.onclick=function(){
+      if(!dp) return;
+      var ev=dp;
+      ev.prompt();
+      try{ ev.userChoice.then(function(c){ if(c&&c.outcome==='accepted'){ installed=true; removeBtn(); } else { dismissed=true; } }); }catch(e){}
+    };
     document.body.appendChild(b);
+  }
+  function showIOSHelp(){
+    if(installed||isStandalone()||gateOpen()) return;
+    if(document.getElementById('pwaInstallHelp')) return;
+    try{ if(sessionStorage.getItem('ke_pwa_ios_dismissed')==='1') return; }catch(e){}
+    var box=document.createElement('div');
+    box.id='pwaInstallHelp';
+    box.style.cssText='position:fixed;top:10px;left:10px;right:10px;z-index:9500;background:#1A8A3A;color:#fff;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:480px;margin:0 auto';
+    box.innerHTML='📲 <b>Install App</b><br>iPhone/iPad: Safari Share (□↑) → <b>Add to Home Screen</b>'
+      +'<button type="button" id="pwaHelpClose" style="float:right;margin-top:-2px;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer">✕</button>';
+    document.body.appendChild(box);
+    var c=document.getElementById('pwaHelpClose');
+    if(c) c.onclick=function(){ try{ sessionStorage.setItem('ke_pwa_ios_dismissed','1'); }catch(e){} removeBtn(); };
+  }
+  function maybeShow(){
+    if(isStandalone()){ installed=true; removeBtn(); return; }
+    if(gateOpen()){ removeBtn(); return; }
+    if(dp) showChromeBtn();
+    else if(isIOS()) showIOSHelp();
+  }
+  /* Service worker */
+  if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('sw.js').catch(function(e){ console.warn('SW fail',e); });
+    });
+  }
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();
+    dp=e;
+    maybeShow();
   });
-  window.addEventListener('appinstalled',function(){ var b=document.getElementById('pwaInstallBtn'); if(b) b.remove(); });
+  window.addEventListener('appinstalled',function(){
+    installed=true; dp=null; removeBtn();
+  });
+  /* Re-check after gate unlock / tab changes */
+  document.addEventListener('click',function(){ setTimeout(maybeShow,300); },true);
+  setInterval(function(){ if(dp||isIOS()) maybeShow(); },2500);
+  window.KE_PWA={prompt:function(){ if(dp){ dp.prompt(); } else if(isIOS()){ showIOSHelp(); } else { alert('Install prompt abhi available nahi.\\nChrome/Android: HTTPS pe kholo, thodi der use karo, phir try.\\niPhone: Safari → Share → Add to Home Screen'); } }, isStandalone:isStandalone};
 })();
 </script>
 
