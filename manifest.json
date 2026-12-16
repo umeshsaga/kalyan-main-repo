@@ -2,7 +2,7 @@
   "name": "Kalyan Enterprises - Order",
   "short_name": "Kalyan Order",
   "description": "Kalyan Enterprises order app",
-  "start_url": "./Kalyan_Final.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
