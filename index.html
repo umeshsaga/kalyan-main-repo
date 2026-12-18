@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- KE_x5f_VER95: SYNC fix - Admin SYNC page par result ab screen par dikhta hai (pehle chhupe box me jata tha); internet/cloud na ho to ❌, orders baaki ho to ⚠️, tabhi ✅. Pending count + last sync time bhi. -->
 <!-- KE_x5f_VER94: Order delete ab database (orders+order_items) aur Sheet (orders+order_items) dono se hota hai, retry queue ke saath. Customer Sheet-delete bhi retry queue se. Database: shops policy + login unique key (VER93). -->
 <!-- KE_x5f_VER89: Product load repair (cache + Supabase products + Sheet fallback) -->
 <!-- KE_x5f_VER88: Sheet ⇄ Database mutual update (sheetToDb + bothWays) -->
@@ -630,7 +631,7 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 </div>
 <div id="syncPage" style="display:none;padding:12px;padding-bottom:120px">
 <div style="background:#1A8A3A;color:#fff;padding:14px;border-radius:12px;display:flex;align-items:center;gap:10px"><button onclick="backFromMenuPage()" style="background:#fff;color:#1A8A3A;border:none;border-radius:8px;padding:8px 12px;font-weight:900;cursor:pointer">Back</button><div><h2 style="font-size:20px;margin:0">SYNC</h2><p style="font-size:12px;margin:2px 0 0">All Sync options - on this page</p></div></div>
-<div style="background:#fff;border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px"><button onclick="doSync()" style="background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;cursor:pointer">SYNC NOW</button><!-- VER43: setting button hataya --></div>
+<div style="background:#fff;border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px"><div id="syncPagePending" style="border-radius:10px;padding:12px;text-align:center;font-weight:900;font-size:15px;background:#E8F5E9;color:#1B7A34"></div><div id="syncPageLast" style="font-size:13px;color:#666;text-align:center"></div><button id="syncPageBtn" onclick="adminSyncNow()" style="background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;cursor:pointer">SYNC NOW</button><div id="syncPageStatus" style="display:none;border-radius:10px;padding:12px;font-size:14px;font-weight:800;line-height:1.4;word-break:break-word"></div></div>
 <button onclick="backFromMenuPage()" style="width:100%;background:#eee;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-top:10px">BACK</button>
 </div>
 <div id="backupPage" style="display:none;padding:12px;padding-bottom:120px">
@@ -1803,22 +1804,35 @@ function applySearchFilter(){
 
 <script>
 async function doSync(){
-  /* VER87 SYNC: pull products from Supabase `products` table + push local changes */
+  /* VER95: SYNC ab sach batata hai — internet/cloud na ho to ❌, orders baaki ho to ⚠️, tabhi ✅ jab sab sach me cloud par ho */
   if(KE._syncing){ if(typeof sbStatus==='function') sbStatus('⏳ Sync already running... please wait', true); return; }
   KE._syncing = true;
   try{
     if(typeof sbStatus==='function') sbStatus('⏳ Syncing... please wait', true);
+    if(typeof navigator!=='undefined' && navigator.onLine===false){
+      sbStatus('❌ Internet band hai. Internet chalu karke dobara SYNC dabao. (Orders phone me safe hain)', false); return;
+    }
     safeCall(function(){ if(typeof pullCustomersSilent==='function') pullCustomersSilent(); });
-    if(!getSB()){
+    var sb=getSB();
+    if(!sb){
       if(typeof sbStatus==='function') sbStatus('⛔ Cloud sync ke liye Admin me Supabase URL + Key SAVE karo', false);
       alert('Cloud sync ke liye Admin me Supabase URL + Key SAVE karo.');
       return;
     }
+    /* pehle check: cloud se sach me baat ho rahi hai? */
+    var reach=false;
+    try{ var pr=await sbFetch(sb,'products?select=name&limit=1','GET'); reach=!!(pr&&pr.ok); }catch(e){ reach=false; }
+    if(!reach){ sbStatus('❌ Cloud se connect nahi ho paya — internet ya Supabase check karo. (Orders phone me safe hain)', false); return; }
     var nProd=0;
     try{ nProd=await pullProductsFromDB(false); }catch(e){ console.warn('product pull', e); }
     try{ await syncAllToSb(); }catch(e){ console.warn('push sync', e); throw e; }
     try{ if(typeof updateSyncBadge==='function') updateSyncBadge(); }catch(e){}
-    if(typeof sbStatus==='function') sbStatus('✅ Sync OK — products: '+nProd, true);
+    /* syncAllToSb apni galti khud chhupa leta hai — uska ❌ message ko ✅ se mat dhako */
+    var _el=document.getElementById('sbStatus'), _t=(_el&&_el.textContent)||'';
+    if(/^❌/.test(_t)) return;
+    var left=0; try{ left=getUnsyncedCount(); }catch(e){}
+    if(left>0){ sbStatus('⚠️ '+left+' order cloud par nahi ja paye. Internet check karke dobara SYNC dabao.', false); return; }
+    sbStatus('✅ Sync OK — products: '+nProd+' | sab orders cloud par hain', true);
   }catch(e){
     if(typeof sbStatus==='function') sbStatus('❌ Sync fail: '+(e&&e.message||e), false);
   }finally{
@@ -8049,5 +8063,39 @@ if(typeof oSave==='function'){
 })();
 </script>
 
+<script>
+/* ===== VER95: ADMIN SYNC PAGE — result screen par dikhta hai ===== */
+(function(){
+  function $(i){ return document.getElementById(i); }
+  var busy=false;
+  function show(t,ok){ var el=$('syncPageStatus'); if(!el) return; el.style.display='block'; el.style.background=ok?'#E8F5E9':'#FDECEA'; el.style.color=ok?'#1B7A34':'#C62828'; el.textContent=t; }
+  window.adminSyncRefresh=function(){
+    var n=0; try{ n=getUnsyncedCount(); }catch(e){}
+    var p=$('syncPagePending'); if(p){ p.style.background=n>0?'#FFF3E0':'#E8F5E9'; p.style.color=n>0?'#E65100':'#1B7A34'; p.textContent=n>0?(n+' order abhi cloud par bhejna baaki hai'):'Sab orders cloud par bhej diye gaye hain ✅'; }
+    var l=''; try{ l=localStorage.getItem('kalyan_admin_last_sync_v1')||''; }catch(e){}
+    var le=$('syncPageLast'); if(le) le.textContent=l?('Last sync: '+l):'Abhi tak sync nahi hua';
+  };
+  window.adminSyncNow=async function(){
+    if(busy) return; busy=true;
+    var b=$('syncPageBtn'); if(b){ b.disabled=true; b.textContent='⏳ Sync ho raha hai...'; }
+    show('⏳ Sync ho raha hai, thoda ruko...',true);
+    try{ await doSync(); }catch(e){ var s0=$('sbStatus'); if(s0) s0.textContent='❌ Sync fail: '+(e&&e.message||e); }
+    var s=$('sbStatus'), t=(s&&s.textContent)||'', ok=/^✅/.test(t);
+    if(!t||/^⏳/.test(t)){ t='⚠️ Sync poora hua ya nahi, pakka nahi. Internet check karke dobara dabao.'; ok=false; }
+    if(ok){ try{ var d=new Date(); localStorage.setItem('kalyan_admin_last_sync_v1', d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})); }catch(e){} }
+    show(t,ok);
+    if(b){ b.disabled=false; b.textContent='SYNC NOW'; }
+    busy=false; window.adminSyncRefresh();
+  };
+  var _omp=window.openMenuPage;
+  if(typeof _omp==='function'){
+    window.openMenuPage=function(which){
+      var r=_omp.apply(this,arguments);
+      if(which==='sync'){ try{ var st=$('syncPageStatus'); if(st) st.style.display='none'; window.adminSyncRefresh(); }catch(e){} }
+      return r;
+    };
+  }
+})();
+</script>
 </body>
 </html>
