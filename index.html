@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- KE_x5f_VER94: Order delete ab database (orders+order_items) aur Sheet (orders+order_items) dono se hota hai, retry queue ke saath. Customer Sheet-delete bhi retry queue se. Database: shops policy + login unique key (VER93). -->
 <!-- KE_x5f_VER89: Product load repair (cache + Supabase products + Sheet fallback) -->
 <!-- KE_x5f_VER88: Sheet ⇄ Database mutual update (sheetToDb + bothWays) -->
 <!-- KE_x5f_VER87: Products Supabase table `products` se load (kalyan_products_v1 404 fix) + SYNC me product pull -->
@@ -1281,6 +1282,43 @@ function editProduct(name){
   var ab=document.querySelector('#adminAddSection button[onclick="addProduct()"]'); if(ab) ab.innerText='✅ UPDATE PRODUCT';
   var er=document.getElementById('npErr'); if(er){ er.style.display='block'; er.innerText='✏️ MODIFY MODE — Naam nahi badal sakta'; }
 }
+/* VER94: ORDER DELETE FIX — database (order_items + orders) aur Sheet (order_items + orders) dono se hatata hai.
+   Internet na ho to delete queue me save rehta hai aur net aate hi apne aap poora hota hai. */
+var KE_DQK='kalyan_del_q_v1', keDelBusy=false;
+function keDelRead(){ try{ return JSON.parse(localStorage.getItem(KE_DQK)||'[]'); }catch(e){ return []; } }
+function keDelWrite(q){ try{ localStorage.setItem(KE_DQK, JSON.stringify(q.slice(-500))); }catch(e){} }
+function keDelEnqueue(items){
+  var q=keDelRead();
+  items.forEach(function(it){ var j=JSON.stringify(it); if(!q.some(function(x){ return JSON.stringify(x)===j; })) q.push(it); });
+  keDelWrite(q); keDelFlush();
+}
+function keDelFlush(){
+  if(keDelBusy) return;
+  var q=keDelRead(); if(!q.length) return;
+  if(typeof navigator!=='undefined' && navigator.onLine===false) return;
+  keDelBusy=true;
+  var it=q[0], p;
+  try{
+    if(it.s==='db'){
+      var sb=getSB();
+      p = sb ? sbFetch(sb, it.p, 'DELETE').then(function(r){ return !!(r&&r.ok); }) : Promise.resolve(true);
+    } else {
+      var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){}
+      p = u ? fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',table:it.t,key:it.k,value:it.v})}).then(function(){ return true; }) : Promise.resolve(true);
+    }
+  }catch(e){ p=Promise.resolve(false); }
+  p.catch(function(){ return false; }).then(function(ok){
+    keDelBusy=false;
+    if(ok){
+      var q2=keDelRead(), j=JSON.stringify(it), k=-1;
+      for(var i=0;i<q2.length;i++){ if(JSON.stringify(q2[i])===j){ k=i; break; } }
+      if(k>=0) q2.splice(k,1);
+      keDelWrite(q2);
+      if(q2.length) setTimeout(keDelFlush,100);
+    } else { setTimeout(keDelFlush,20000); }
+  });
+}
+try{ window.addEventListener('online',function(){ setTimeout(keDelFlush,1000); }); setTimeout(keDelFlush,4000); }catch(e){}
 function deleteOrder(orderNo){
   var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]')}catch(e){arr=[]}
   var o=null; for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===orderNo){ o=arr[i]; break; } }
@@ -1289,7 +1327,15 @@ function deleteOrder(orderNo){
   var kept=arr.filter(function(x){return x.orderNo!==orderNo;});
   safeCall(function(){ localStorage.setItem('kalyan_orders_v1', JSON.stringify(kept)); });
   try{ var sm=JSON.parse(localStorage.getItem('kalyan_synced_v1')||'{}'); delete sm[orderNo]; localStorage.setItem('kalyan_synced_v1', JSON.stringify(sm)); }catch(e){}
-  try{ var sb=getSB(); if(sb) sbFetch(sb, 'orders?order_no=eq.'+encodeURIComponent(orderNo), 'DELETE').catch(function(){}); }catch(e){}
+  try{
+    var enc=encodeURIComponent(orderNo);
+    keDelEnqueue([
+      {s:'db',p:'order_items?order_no=eq.'+enc},
+      {s:'db',p:'orders?order_no=eq.'+enc},
+      {s:'sheet',t:'order_items',k:'order_no',v:orderNo},
+      {s:'sheet',t:'orders',k:'order_no',v:orderNo}
+    ]);
+  }catch(e){}
   renderHistory();
   renderVasuli();
   updateSyncBadge();
@@ -7692,6 +7738,8 @@ if(typeof oSave==='function'){
     })).then(function(r){ return r.every(Boolean); });
   }
   function sheetDelete(m){
+    /* VER94: retry queue se (internet na ho to baad me ho jata hai) */
+    try{ if(typeof keDelEnqueue==='function'){ keDelEnqueue([{s:'sheet',t:'customers',k:'mobile',v:m},{s:'sheet',t:'shops',k:'mobile',v:m}]); return; } }catch(e){}
     var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){}
     if(!u) return;
     ['customers','shops'].forEach(function(t){
