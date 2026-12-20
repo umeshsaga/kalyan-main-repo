@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -769,7 +769,7 @@ var _lastFirst=null;
 function filter(){
  var raw=document.getElementById('search').value||'';
  var q=raw.toLowerCase().trim();
- var aliases={bally:'bailley',baily:'bailley',bailey:'bailley',bailley:'bailley',bailley:'bailley',clear:'clear',biskut:'biscuit',biskit:'biscuit',kuki:'cookies',kukis:'cookies',bisleri:'bisleri',bislary:'bisleri'};
+ var aliases={bally:'bailley',baily:'bailley',bailey:'bailley',bailley:'bailley',clear:'clear',biskut:'biscuit',biskit:'biscuit',kuki:'cookies',kukis:'cookies',bisleri:'bisleri',bislary:'bisleri'};
  if(aliases[q]) q=aliases[q];
  var info=document.getElementById('searchInfo');
  var cards=document.querySelectorAll('.card');
@@ -1239,22 +1239,33 @@ function editProduct(name){
 
 var KE_DQK='kalyan_del_q_v1', keDelBusy=false;
 function keDelRead(){ try{ return JSON.parse(localStorage.getItem(KE_DQK)||'[]'); }catch(e){ return []; } }
-function keDelWrite(q){ try{ localStorage.setItem(KE_DQK, JSON.stringify(q.slice(-500))); }catch(e){console.warn('[KE]',e);} }
+function keDelWrite(q){ try{ localStorage.setItem(KE_DQK, JSON.stringify(q.slice(-8000))); }catch(e){console.warn('[KE]',e);} }
 function keDelEnqueue(items){
-  var q=keDelRead();
-  items.forEach(function(it){ var j=JSON.stringify(it); if(!q.some(function(x){ return JSON.stringify(x)===j; })) q.push(it); });
+  var q=keDelRead(), seen={};
+  q.forEach(function(x){ seen[JSON.stringify(x)]=1; });
+  items.forEach(function(it){ var j=JSON.stringify(it); if(!seen[j]){ seen[j]=1; q.push(it); } });
   keDelWrite(q); keDelFlush();
 }
+var KE_DBDEL=/^(orders|order_items)\?order_no=eq\.(.*)$/;
 function keDelFlush(){
   if(keDelBusy) return;
   var q=keDelRead(); if(!q.length) return;
   if(typeof navigator!=='undefined' && navigator.onLine===false) return;
   keDelBusy=true;
-  var it=q[0], p;
+  var it=q[0], p, batch=[it];
   try{
     if(it.s==='db'){
-      var sb=getSB();
-      p = sb ? sbFetch(sb, it.p, 'DELETE').then(function(r){ return !!(r&&r.ok); }) : Promise.resolve(true);
+      var sb=getSB(), m=KE_DBDEL.exec(it.p), path=it.p;
+      /* VER99: database ke order/items delete 50-50 ki batch me (ek order ke items hamesha order se pehle) */
+      if(m && sb){
+        var pendItems={}; q.forEach(function(x){ var mm=x.s==='db' && KE_DBDEL.exec(x.p); if(mm && mm[1]==='order_items') pendItems[mm[2]]=1; });
+        for(var j=1;j<q.length && batch.length<50;j++){
+          var x=q[j], mx=x.s==='db' && KE_DBDEL.exec(x.p);
+          if(mx && mx[1]===m[1] && (m[1]==='order_items' || !pendItems[mx[2]])) batch.push(x);
+        }
+        if(batch.length>1) path=m[1]+'?order_no=in.('+batch.map(function(b){ return KE_DBDEL.exec(b.p)[2]; }).join(',')+')';
+      }
+      p = sb ? sbFetch(sb, path, 'DELETE').then(function(r){ return !!(r&&r.ok); }) : Promise.resolve(true);
     } else {
       var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){console.warn('[KE]',e);}
       p = u ? fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',table:it.t,key:it.k,value:it.v})}).then(function(){ return true; }) : Promise.resolve(true);
@@ -1263,11 +1274,10 @@ function keDelFlush(){
   p.catch(function(){ return false; }).then(function(ok){
     keDelBusy=false;
     if(ok){
-      var q2=keDelRead(), j=JSON.stringify(it), k=-1;
-      for(var i=0;i<q2.length;i++){ if(JSON.stringify(q2[i])===j){ k=i; break; } }
-      if(k>=0) q2.splice(k,1);
+      var done={}; batch.forEach(function(b){ done[JSON.stringify(b)]=1; });
+      var q2=keDelRead().filter(function(x){ var j=JSON.stringify(x); if(done[j]){ delete done[j]; return false; } return true; });
       keDelWrite(q2);
-      if(q2.length) setTimeout(keDelFlush,100);
+      if(q2.length) setTimeout(keDelFlush,50);
     } else { setTimeout(keDelFlush,20000); }
   });
 }
@@ -1776,6 +1786,7 @@ async function doSync(){
     if(!reach){ sbStatus('❌ Cloud se connect nahi ho paya — internet ya Supabase check karo. (Orders phone me safe hain)', false); return; }
     var nProd=0;
     try{ nProd=await pullProductsFromDB(false); }catch(e){ console.warn('product pull', e); }
+    try{ if(window.KEH){ if(!localStorage.getItem('ke100_hisab_pushed')){ KEH.pushAll(); localStorage.setItem('ke100_hisab_pushed','1'); } await KEH.pull(); } }catch(e){ console.warn('hisab sync', e); }
     try{ await syncAllToSb(); }catch(e){ console.warn('push sync', e); throw e; }
     try{ if(typeof updateSyncBadge==='function') updateSyncBadge(); }catch(e){}
     /* syncAllToSb apni galti khud chhupa leta hai — uska ❌ message ko ✅ se mat dhako */
@@ -6749,7 +6760,7 @@ window.testDb=function(){ var s=document.getElementById('dbStatus'); if(s) s.tex
 <script>
 (function(){
 'use strict';
-var SCHEMA = {"orders":{"key":["order_no"],"cols":[["id","n"],["order_no","t"],["dt","t"],["order_date","t"],["order_time","t"],["shop","t"],["mobile","t"],["items","t"],["total","n"],["units","n"],["salesman","t"],["paid","b"],["paid_amt","n"],["stage","t"],["status","t"],["delivery_status","t"],["cancel_return_reason","t"],["driver","t"],["helper","t"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["created_at","t"],["balance","n"],["pay_type","t"],["updated_at","t"]]},"order_items":{"key":["order_no","line_no"],"cols":[["id","n"],["order_no","t"],["line_no","n"],["product","t"],["unit_label","t"],["cases","n"],["case_qty","n"],["loose_units","n"],["total_units","n"],["rate","n"],["catalog_rate","n"],["scheme","t"],["amount","n"],["created_at","t"]]},"customers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["addr","t"],["address","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"],["cust_type","t"],["pincode","t"],["city","t"],["area","t"],["village","t"]]},"products":{"key":["name"],"cols":[["id","n"],["name","t"],["cat","t"],["brand","t"],["mrp","n"],["rate","n"],["case_qty","n"],["unit_label","t"],["hsn","t"],["barcode","t"],["gst_rate","n"],["pack_size","t"],["created_at","t"],["scheme","t"],["photo_url","t"],["active","b"]]},"payments":{"key":["pay_id"],"cols":[["id","n"],["order_no","t"],["shop","t"],["mobile","t"],["salesman","t"],["amount","n"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["cheque_no","t"],["cheque_bank","t"],["cheque_date","t"],["upi_txn_id","t"],["pay_date","t"],["pay_time","t"],["created_at","t"],["pay_id","t"]]},"salesman_travel":{"key":["id"],"cols":[["id","t"],["travel_date","t"],["salesman","t"],["salesman_id","t"],["start_time","t"],["start_lat","n"],["start_lng","n"],["start_km","n"],["end_time","t"],["end_lat","n"],["end_lng","n"],["end_km","n"],["distance_km","n"],["duration_min","n"],["note","t"],["status","t"],["created_at","t"],["updated_at","t"]]},"login":{"key":["role","name","login_time"],"cols":[["id","n"],["role","t"],["name","t"],["mobile","t"],["login_time","t"],["logout_time","t"],["duration_minutes","n"],["created_at","t"]]},"shops":{"key":["mobile"],"cols":[["id","n"],["shop_name","t"],["mobile","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["salesman","t"],["created_at","t"],["cust_type","t"],["pincode","t"],["city","t"],["area","t"],["village","t"]]},"stock":{"key":["name"],"cols":[["id","n"],["name","t"],["qty","n"],["created_at","t"]]},"suppliers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["items","t"],["created_at","t"]]},"ke_pay_requests":{"key":["id"],"cols":[["id","n"],["mobile","t"],["shop","t"],["amount","n"],["upi_txn_id","t"],["status","t"],["created_at","t"],["decided_at","t"],["decided_by","t"],["alloc","t"]]}};
+var SCHEMA = {"orders":{"key":["order_no"],"cols":[["id","n"],["order_no","t"],["dt","t"],["order_date","t"],["order_time","t"],["shop","t"],["mobile","t"],["items","t"],["total","n"],["units","n"],["salesman","t"],["paid","b"],["paid_amt","n"],["stage","t"],["status","t"],["delivery_status","t"],["cancel_return_reason","t"],["driver","t"],["helper","t"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["created_at","t"],["balance","n"],["pay_type","t"],["updated_at","t"]]},"order_items":{"key":["order_no","line_no"],"cols":[["id","n"],["order_no","t"],["line_no","n"],["product","t"],["unit_label","t"],["cases","n"],["case_qty","n"],["loose_units","n"],["total_units","n"],["rate","n"],["catalog_rate","n"],["scheme","t"],["amount","n"],["created_at","t"]]},"customers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["addr","t"],["address","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["gst","t"],["created_at","t"],["cust_type","t"],["pincode","t"],["city","t"],["area","t"],["village","t"]]},"products":{"key":["name"],"cols":[["id","n"],["name","t"],["cat","t"],["brand","t"],["mrp","n"],["rate","n"],["case_qty","n"],["unit_label","t"],["hsn","t"],["barcode","t"],["gst_rate","n"],["pack_size","t"],["created_at","t"],["scheme","t"],["photo_url","t"],["active","b"]]},"payments":{"key":["pay_id"],"cols":[["id","n"],["order_no","t"],["shop","t"],["mobile","t"],["salesman","t"],["amount","n"],["pay_mode","t"],["received_by","t"],["receipt_no","t"],["cheque_no","t"],["cheque_bank","t"],["cheque_date","t"],["upi_txn_id","t"],["pay_date","t"],["pay_time","t"],["created_at","t"],["pay_id","t"]]},"salesman_travel":{"key":["id"],"cols":[["id","t"],["travel_date","t"],["salesman","t"],["salesman_id","t"],["start_time","t"],["start_lat","n"],["start_lng","n"],["start_km","n"],["end_time","t"],["end_lat","n"],["end_lng","n"],["end_km","n"],["distance_km","n"],["duration_min","n"],["note","t"],["status","t"],["created_at","t"],["updated_at","t"]]},"login":{"key":["role","name","login_time"],"cols":[["id","n"],["role","t"],["name","t"],["mobile","t"],["login_time","t"],["logout_time","t"],["duration_minutes","n"],["created_at","t"]]},"shops":{"key":["mobile"],"cols":[["id","n"],["shop_name","t"],["mobile","t"],["address1","t"],["address2","t"],["landmark","t"],["location","t"],["beat","t"],["district","t"],["state","t"],["salesman","t"],["created_at","t"],["cust_type","t"],["pincode","t"],["city","t"],["area","t"],["village","t"]]},"stock":{"key":["name"],"cols":[["id","n"],["name","t"],["qty","n"],["created_at","t"]]},"suppliers":{"key":["mobile"],"cols":[["id","n"],["name","t"],["mobile","t"],["items","t"],["created_at","t"]]},"ke_pay_requests":{"key":["id"],"cols":[["id","n"],["mobile","t"],["shop","t"],["amount","n"],["upi_txn_id","t"],["status","t"],["created_at","t"],["decided_at","t"],["decided_by","t"],["alloc","t"]]},"purchases":{"key":["ref"],"cols":[["id","n"],["ref","t"],["purchase_date","t"],["supplier","t"],["gstin","t"],["bill","t"],["product","t"],["qty","n"],["rate","n"],["gst","n"],["taxable","n"],["gst_amt","n"],["total","n"],["paid","n"],["batch","t"],["expiry","t"],["godown","t"],["created_at","t"]]},"expenses":{"key":["ref"],"cols":[["id","n"],["ref","t"],["expense_date","t"],["cat","t"],["note","t"],["amt","n"],["created_at","t"]]},"salaries":{"key":["ref"],"cols":[["id","n"],["ref","t"],["pay_date","t"],["name","t"],["month","t"],["amt","n"],["adv","n"],["net","n"],["created_at","t"]]}};
 var GSK='kalyan_gs_url_v2', QK='ke69_gsq', DQ='ke69_dbq', PK='ke69_pend', CK='ke69_created', AK='ke69_autosync';
 function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
 function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){console.warn('[KE]',e);} }
@@ -7142,7 +7153,7 @@ var KE69={
   _map:{sheetQueue:sheetQueue,dbQueue:dbQueue,orderRowDb:orderRowDb,orderBase:orderBase,itemRows:itemRows,customerRow:customerRow,productRow:productRow,paymentRow:paymentRow,travelRow:travelRow,dtParts:dtParts},
   _flush:function(){ sheetTries=0; dbTries=0; flushSheet(); flushDb(); retryPending(); }
 };
-window.KE69=KE69;
+window.KE69=KE69; window.keSheetQueue=sheetQueue; window.keDbQueue=dbQueue;
 
 /* showTab chalte hi ye page band */
 (function(){ var _st=window.showTab; if(typeof _st==='function'){ window.showTab=function(){ var p=document.getElementById('sheetSyncPage'); if(p) p.style.display='none'; var r=_st.apply(this,arguments); try{ if(arguments[0]==='admin') window.renderNewDash(); }catch(e){console.warn('[KE]',e);} return r; }; } })();
@@ -8078,19 +8089,43 @@ function build(){
  try{var sm=J('kalyan_salesmen_v1',[]);document.getElementById('s96NameList').innerHTML=(Array.isArray(sm)?sm:[]).map(function(s){return '<option value="'+esc(s.name||s)+'">';}).join('');}catch(e){console.warn('[KE]',e);}
 }
 function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
+/* VER100: HISAB (Purchase/Kharcha/Salary) ko database + Sheet se jodo */
+var KEH={
+ T:{kalyan_purchases_v1:'purchases',kalyan_expenses_v1:'expenses',kalyan_salary_v1:'salaries'},
+ K:{purchases:'kalyan_purchases_v1',expenses:'kalyan_expenses_v1',salaries:'kalyan_salary_v1'},
+ toRow:function(t,x){var r={ref:String(x.id)};
+  if(t==='purchases'){r.purchase_date=x.date||'';r.supplier=x.supplier||'';r.gstin=x.gstin||'';r.bill=x.bill||'';r.product=x.product||'';r.qty=+x.qty||0;r.rate=+x.rate||0;r.gst=+x.gst||0;r.taxable=+x.taxable||0;r.gst_amt=+x.gstAmt||0;r.total=+x.total||0;r.paid=+x.paid||0;r.batch=x.batch||'';r.expiry=x.expiry||'';r.godown=x.godown||'';}
+  else if(t==='expenses'){r.expense_date=x.date||'';r.cat=x.cat||'';r.note=x.note||'';r.amt=+x.amt||0;}
+  else{r.pay_date=x.date||'';r.name=x.name||'';r.month=x.month||'';r.amt=+x.amt||0;r.adv=+x.adv||0;r.net=+x.net||0;}
+  return r;},
+ fromRow:function(t,r){var id=isNaN(+r.ref)?r.ref:+r.ref;
+  if(t==='purchases')return{id:id,date:r.purchase_date,supplier:r.supplier,gstin:r.gstin,bill:r.bill,product:r.product,qty:+r.qty,rate:+r.rate,gst:+r.gst,taxable:+r.taxable,gstAmt:+r.gst_amt,total:+r.total,paid:+r.paid,batch:r.batch,expiry:r.expiry,godown:r.godown};
+  if(t==='expenses')return{id:id,date:r.expense_date,cat:r.cat,note:r.note,amt:+r.amt};
+  return{id:id,date:r.pay_date,name:r.name,month:r.month,amt:+r.amt,adv:+r.adv,net:+r.net};},
+ send:function(t,rows){if(window.keDbQueue)window.keDbQueue(t,'ref',rows);if(window.keSheetQueue)window.keSheetQueue(t,rows);},
+ push:function(t,x){KEH.send(t,[KEH.toRow(t,x)]);},
+ pushAll:function(){Object.keys(KEH.K).forEach(function(t){var a=J(KEH.K[t],[]);for(var i=0;i<a.length;i+=100)KEH.send(t,a.slice(i,i+100).map(function(x){return KEH.toRow(t,x);}));});},
+ del:function(key,id){var t=KEH.T[key];if(!t)return;if(typeof keDelEnqueue==='function')keDelEnqueue([{s:'db',p:t+'?ref=eq.'+encodeURIComponent(String(id))},{s:'sheet',t:t,k:'ref',v:String(id)}]);},
+ pull:async function(){var sb=getSB();if(!sb)return;var pend='';try{pend=localStorage.getItem('kalyan_del_q_v1')||'';}catch(e){console.warn('[KE]',e);}
+  for(var t in KEH.K){var r=await sbFetch(sb,t+'?select=*&order=id.desc&limit=2000','GET');if(!r||!r.ok)continue;var rows=await r.json();var loc=J(KEH.K[t],[]),have={};loc.forEach(function(x){have[String(x.id)]=1;});
+   var add=rows.filter(function(d){return !have[String(d.ref)]&&pend.indexOf(t+'?ref=eq.'+encodeURIComponent(String(d.ref)))<0;}).map(function(d){return KEH.fromRow(t,d);});
+   if(add.length)S(KEH.K[t],loc.concat(add).sort(function(a,b){return(+b.id||0)-(+a.id||0);}));}
+  try{renderLists();}catch(e){console.warn('[KE]',e);}}
+};
+window.KEH=KEH;
 KE96.savePurchase=function(){
  var sup=val('p96Sup'),prod=val('p96Prod'),qty=num(val('p96Qty')),rate=num(val('p96Rate')),gst=num(val('p96Gst'));
  if(!sup||!prod||qty<=0||rate<=0){alert('Supplier, Product, Qty, Rate bharo');return;}
  var taxable=qty*rate,gstAmt=taxable*gst/100,total=taxable+gstAmt;
  var arr=purchases();arr.unshift({id:Date.now(),date:val('p96Date')||today(),supplier:sup,gstin:val('p96Gstin'),bill:val('p96Bill'),product:prod,qty:qty,rate:rate,gst:gst,taxable:taxable,gstAmt:gstAmt,total:total,paid:num(val('p96Paid')),batch:val('p96Batch'),expiry:val('p96Exp'),godown:val('p96Godown')||'Main'});
- S('kalyan_purchases_v1',arr);
+ S('kalyan_purchases_v1',arr);try{KEH.push('purchases',arr[0]);}catch(e){console.warn('[KE]',e);}
  /* stock badhao */
  try{var st=J('kalyan_stock_v1',{});st[prod]=(parseInt(st[prod])||0)+qty;S('kalyan_stock_v1',st);if(typeof renderStock==='function')renderStock();}catch(e){console.warn('[KE]',e);}
  alert('Purchase save ✅ Total '+rs(total)+' | Stock +'+qty);renderLists();
 };
-KE96.saveExpense=function(){var amt=num(val('e96Amt'));if(amt<=0){alert('Amount bharo');return;}var a=expenses();a.unshift({id:Date.now(),date:val('e96Date')||today(),cat:val('e96Cat'),note:val('e96Note'),amt:amt});S('kalyan_expenses_v1',a);alert('Expense save ✅');renderLists();};
-KE96.saveSalary=function(){var name=val('s96Name'),amt=num(val('s96Amt'));if(!name||amt<=0){alert('Naam aur Amount bharo');return;}var a=salaries();a.unshift({id:Date.now(),date:val('s96Date')||today(),name:name,month:val('s96Month'),amt:amt,adv:num(val('s96Adv')),net:amt-num(val('s96Adv'))});S('kalyan_salary_v1',a);alert('Salary save ✅ Dena hai '+rs(amt-num(val('s96Adv'))));renderLists();};
-KE96.del=function(key,id){if(!confirm('Delete karu?'))return;S(key,J(key,[]).filter(function(x){return x.id!==id;}));renderLists();};
+KE96.saveExpense=function(){var amt=num(val('e96Amt'));if(amt<=0){alert('Amount bharo');return;}var a=expenses();a.unshift({id:Date.now(),date:val('e96Date')||today(),cat:val('e96Cat'),note:val('e96Note'),amt:amt});S('kalyan_expenses_v1',a);try{KEH.push('expenses',a[0]);}catch(e){console.warn('[KE]',e);}alert('Expense save ✅');renderLists();};
+KE96.saveSalary=function(){var name=val('s96Name'),amt=num(val('s96Amt'));if(!name||amt<=0){alert('Naam aur Amount bharo');return;}var a=salaries();a.unshift({id:Date.now(),date:val('s96Date')||today(),name:name,month:val('s96Month'),amt:amt,adv:num(val('s96Adv')),net:amt-num(val('s96Adv'))});S('kalyan_salary_v1',a);try{KEH.push('salaries',a[0]);}catch(e){console.warn('[KE]',e);}alert('Salary save ✅ Dena hai '+rs(amt-num(val('s96Adv'))));renderLists();};
+KE96.del=function(key,id){if(!confirm('Delete karu?'))return;try{KEH.del(key,id);}catch(e){console.warn('[KE]',e);}S(key,J(key,[]).filter(function(x){return x.id!==id;}));renderLists();};
 function row(t,s,amt,key,id){return '<div style="'+card+';display:flex;justify-content:space-between;gap:8px"><div><b>'+esc(t)+'</b><br><span style="font-size:13px;color:#555">'+esc(s)+'</span></div><div style="text-align:right"><b>'+rs(amt)+'</b><br><button onclick="KE96.del(\''+key+'\','+id+')" style="border:0;background:#FFEBEE;color:#D32F2F;border-radius:8px;padding:6px 10px;font-weight:900">🗑️</button></div></div>';}
 function renderLists(){
  var e=document.getElementById('p96List');if(e)e.innerHTML=purchases().slice(0,50).map(function(p){return row(p.supplier+' — '+p.product,p.date+' | '+p.qty+' unit x ₹'+p.rate+' | GST '+p.gst+'% | Dena baki '+rs(p.total-p.paid),p.total,'kalyan_purchases_v1',p.id);}).join('')||'<p>Koi purchase nahi</p>';
