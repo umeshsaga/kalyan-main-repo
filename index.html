@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -1232,9 +1232,9 @@ function editProduct(name){
   KE._editingProductName=name;
   var set=function(i2,v){ var el=document.getElementById(i2); if(el) el.value=(v==null?'':v); };
   var un=document.getElementById('npUnit'); if(un) un.value=pp.unitLabel||'UNIT';
-  var nm=document.getElementById('npName'); if(nm) nm.disabled=true;
+  var nm=document.getElementById('npName'); if(nm) nm.disabled=false;
   var ab=document.querySelector('#adminAddSection button[onclick="addProduct()"]'); if(ab) ab.innerText='✅ UPDATE PRODUCT';
-  var er=document.getElementById('npErr'); if(er){ er.style.display='block'; er.innerText='✏️ MODIFY MODE — Naam nahi badal sakta'; }
+  var er=document.getElementById('npErr'); if(er){ er.style.display='block'; er.innerText='✏️ MODIFY MODE — Naam aur Photo URL bhi badal sakte ho'; }
 }
 
 var KE_DQK='kalyan_del_q_v1', keDelBusy=false;
@@ -2112,13 +2112,14 @@ function addProduct(){
   var url=((document.getElementById('npUrl')||{}).value||'').trim(); if(url&&/^www\./i.test(url)) url='https://'+url;
   if(url&&(!/^https?:\/\/\S+$/i.test(url)||url.length>500)){ err.style.display='block'; err.innerText='⚠️ Product URL galat hai (https:// se shuru hona chahiye)'; return; }
   if(!name || !cat || !mrp || !rate){ err.style.display='block'; err.innerText='⚠️ Enter Name, Category, MRP and Rate'; return; }
-  if(!KE._editingProductName && getCatalog().find(function(p){return p.name.toLowerCase()===name.toLowerCase();})){ err.style.display='block'; err.innerText='❌ This product already exists!'; return; }
-  var saveName=KE._editingProductName||name;
+  if(getCatalog().find(function(p){return p.name.toLowerCase()===name.toLowerCase() && !(KE._editingProductName && p.name.toLowerCase()===String(KE._editingProductName).toLowerCase());})){ err.style.display='block'; err.innerText='❌ This product already exists!'; return; }
+  var _oldName=KE._editingProductName||''; var saveName=name;
   var list=getCustomProducts();
-  var _np={cat:cat,name:saveName,mrp:mrp,rate:rate,caseQty:cq,casePrice:Math.round(rate*cq),unitLabel:unit,hsn:hsn,photoUrl:url,img:url}; if(KE._editingProductName){ var _pi=-1; for(var _pj=0;_pj<list.length;_pj++){ if(list[_pj].name.toLowerCase()===saveName.toLowerCase()){ _pi=_pj; break; } } if(_pi>=0) list[_pi]=_np; else list.push(_np); } else list.push(_np);
+  var _np={cat:cat,name:saveName,mrp:mrp,rate:rate,caseQty:cq,casePrice:Math.round(rate*cq),unitLabel:unit,hsn:hsn,photoUrl:url,img:url}; if(KE._editingProductName){ var _pi=-1; for(var _pj=0;_pj<list.length;_pj++){ if(list[_pj].name.toLowerCase()===(_oldName||saveName).toLowerCase()){ _pi=_pj; break; } } if(_pi>=0) list[_pi]=_np; else list.push(_np); } else list.push(_np);
   safeCall(function(){ localStorage.setItem(CP_KEY, JSON.stringify(list)); });
   err.style.display='none';
   rebuildCatalog();
+  try{ if(KE._editingProductName && typeof keProdAfter==='function') keProdAfter(KE._editingProductName,_np); }catch(e){console.warn('[KE]',e);}
   if(KE._editingProductName){ KE._editingProductName=''; var _nm2=document.getElementById('npName'); if(_nm2) _nm2.disabled=false; var _ab4=document.querySelector('#adminAddSection button[onclick="addProduct()"]'); if(_ab4) _ab4.innerText='✅ ADD PRODUCT'; alert('✅ Product UPDATED!\n'+saveName+' — Rs '+rate+' (MRP Rs '+mrp+')'); } else alert('✅ Product add ho gaya!\n'+saveName+' — Rs '+rate+' (MRP Rs '+mrp+')');
 }
 function removeProduct(name){
@@ -2420,9 +2421,11 @@ function renderModifyProductList(){
     var _form='';
     if(_open){
       _form='<div style="margin-top:10px;display:grid;gap:8px">'
+        + '<input id="'+_id+'_name" value="'+_escV(p.name)+'" placeholder="Product Naam *" style=\"padding:10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px\">'
         + '<input id="'+_id+'_cat" value="'+_escV(p.cat)+'" placeholder="Category *" style="padding:10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px">'
         + '<div style="display:flex;gap:8px"><input id="'+_id+'_mrp" type="number" step="0.01" value="'+_escV(p.mrp)+'" placeholder="MRP *" style="flex:1;padding:10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px"><input id="'+_id+'_rate" type="number" step="0.01" value="'+_escV(p.rate)+'" placeholder="Sale Rate *" style="flex:1;padding:10px;border:1.5px solid #FF7A00;border-radius:8px;font-size:14px;font-weight:800"></div>'
         + '<div style="display:flex;gap:8px"><input id="'+_id+'_case" type="number" value="'+_escV(p.caseQty||'')+'" placeholder="1 Case me kitne Pcs?" style="flex:1;padding:10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px"><select id="'+_id+'_unit" style="flex:1;padding:10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px"><option value="UNIT"'+((p.unitLabel||'UNIT')==='UNIT'?' selected':'')+'>UNIT (Pcs)</option><option value="JAR"'+((p.unitLabel||'')==='JAR'?' selected':'')+'>JAR</option></select></div>'
+        + '<input id="'+_id+'_photo" value="'+_escV(p.photoUrl||p.img||'')+'" placeholder="Photo URL (https://...)" style=\"padding:10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px\">'
         + '<button onclick="saveModifyProduct(\''+_e+'\')" style="background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:13px;font-size:16px;font-weight:900;cursor:pointer">✅ SAVE</button></div>';
     }
     return '<div style="background:#fff;border:2px solid ' + (_open?'#1A8A3A':'#ddd') + ';border-radius:12px;padding:12px">'
@@ -2435,20 +2438,26 @@ function renderModifyProductList(){
 function saveModifyProduct(name){
   var _id='mp_'+String(name||'').replace(/[^a-zA-Z0-9]/g,'_');
   var gv=function(s){ var el=document.getElementById(_id+s); return el?el.value.trim():''; };
+  var newName=window.titleCase(gv('_name')||name);
   var cat=gv('_cat'), mrp=parseFloat(gv('_mrp')), rate=parseFloat(gv('_rate')), cq=parseInt(gv('_case'))||0;
   var unit=gv('_unit')||'UNIT', photo=gv('_photo');
-  if(!cat || !mrp || !rate){ alert('⚠️ Enter Category, MRP and Rate'); return; }
+  if(photo&&/^www\./i.test(photo)) photo='https://'+photo;
+  if(photo&&(!/^https?:\/\/\S+$/i.test(photo)||photo.length>500)){ alert('⚠️ Photo URL galat hai (https:// se shuru hona chahiye)'); return; }
+  if(!newName || !cat || !mrp || !rate){ alert('⚠️ Enter Naam, Category, MRP and Rate'); return; }
   var cat2=getCatalog(); var old=null; for(var i=0;i<cat2.length;i++){ if(cat2[i].name===name){ old=cat2[i]; break; } }
   if(!old){ alert('Product not found'); return; }
+  if(newName.toLowerCase()!==String(name).toLowerCase() && cat2.some(function(p){ return p.name.toLowerCase()===newName.toLowerCase(); })){ alert('❌ "'+newName+'" naam ka product pehle se hai!'); return; }
   var np={}; for(var k in old) np[k]=old[k];
-  np.cat=cat; np.mrp=mrp; np.rate=rate; np.caseQty=cq; np.casePrice=Math.round(rate*cq); np.unitLabel=unit; np.img=photo||old.img||'';
+  np.name=newName; np.cat=cat; np.mrp=mrp; np.rate=rate; np.caseQty=cq; np.casePrice=Math.round(rate*cq); np.unitLabel=unit; np.img=photo; np.photoUrl=photo;
   var list=getCustomProducts(); var found=false;
   for(var j=0;j<list.length;j++){ if(String(list[j].name||'').toLowerCase()===String(name||'').toLowerCase()){ list[j]=np; found=true; break; } }
   if(!found) list.push(np);
   safeCall(function(){ localStorage.setItem(CP_KEY, JSON.stringify(list)); });
   rebuildCatalog();
+  try{ if(typeof keProdAfter==='function') keProdAfter(name,np); }catch(e){console.warn('[KE]',e);}
+  KE._modifyOpen=newName;
   renderModifyProductList();
-  alert('✅ Product UPDATED!\n'+name+' — Rs '+rate+' (MRP Rs '+mrp+')');
+  alert('✅ Product UPDATED!\n'+newName+' — Rs '+rate+' (MRP Rs '+mrp+')'+(newName!==name?'\n(Naam badla: '+name+' → '+newName+')':''));
 }
 function backFromModifyDeletePage(){ var e=document.getElementById('modifyDeletePage'); if(e) e.style.display='none'; showTab('admin'); }
 function backFromMenuPage(){ ['addPage','removePage','cloudPage','syncPage','backupPage','__removed_setting__'].forEach(function(pid){ var e=document.getElementById(pid); if(e) e.style.display='none'; }); showTab('admin'); }
@@ -6532,9 +6541,9 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
     set("npName",pp.name); set("npCat",pp.cat); set("npMrp",pp.mrp); set("npRate",pp.rate); set("npCase",pp.caseQty||""); set("npHsn",pp.hsn||""); set("npUrl",pp.photoUrl||pp.img||pp.photo_url||"");
     var un=document.getElementById("npUnit");
     if(un){ var uv=pp.unitLabel||"UNIT", ok=false; for(var i=0;i<un.options.length;i++){if(un.options[i].value===uv)ok=true;} if(!ok){var op=document.createElement("option");op.value=uv;op.textContent=uv;un.appendChild(op);} un.value=uv; }
-    var nm=document.getElementById("npName"); if(nm) nm.disabled=true;
+    var nm=document.getElementById("npName"); if(nm) nm.disabled=false;
     var ab=document.querySelector("#adminAddSection button[onclick='addProduct()']"); if(ab) ab.innerText="✅ UPDATE PRODUCT";
-    var er=document.getElementById("npErr"); if(er){er.style.display="block";er.innerText="✏️ MODIFY MODE — Naam nahi badal sakta";}
+    var er=document.getElementById("npErr"); if(er){er.style.display="block";er.innerText="✏️ MODIFY MODE — Naam aur Photo URL bhi badal sakte ho";}
   };
   var _cb=window.confirmBill; window.confirmBill=function(no){ if(_cb)_cb.apply(this,arguments); try{var o=getLocalOrders().find(function(x){return x.orderNo===no;}); if(o)pushOrderToSb(o);}catch(e){console.warn('[KE]',e);} };
   var _as=window.advanceStage; window.advanceStage=function(no){ if(_as)_as.apply(this,arguments); try{var o=getLocalOrders().find(function(x){return x.orderNo===no;}); if(o)pushOrderToSb(o);}catch(e){console.warn('[KE]',e);} };
@@ -7153,7 +7162,7 @@ var KE69={
   _map:{sheetQueue:sheetQueue,dbQueue:dbQueue,orderRowDb:orderRowDb,orderBase:orderBase,itemRows:itemRows,customerRow:customerRow,productRow:productRow,paymentRow:paymentRow,travelRow:travelRow,dtParts:dtParts},
   _flush:function(){ sheetTries=0; dbTries=0; flushSheet(); flushDb(); retryPending(); }
 };
-window.KE69=KE69; window.keSheetQueue=sheetQueue; window.keDbQueue=dbQueue;
+window.KE69=KE69; window.keSheetQueue=sheetQueue; window.keDbQueue=dbQueue; window.keProductRow=productRow;
 
 /* showTab chalte hi ye page band */
 (function(){ var _st=window.showTab; if(typeof _st==='function'){ window.showTab=function(){ var p=document.getElementById('sheetSyncPage'); if(p) p.style.display='none'; var r=_st.apply(this,arguments); try{ if(arguments[0]==='admin') window.renderNewDash(); }catch(e){console.warn('[KE]',e);} return r; }; } })();
@@ -8241,5 +8250,150 @@ setTimeout(addBtn,1500);setTimeout(addBtn,4000);
   }catch(e){ try{ console.warn('VER96 purge',e); }catch(x){} }
 })();
 </script>
+<script>
+/* ===== VER101: PRODUCT NAAM/URL EDIT + SHOP NAAM MODIFY — database aur Sheet dono me (retry queue ke saath) ===== */
+(function(){
+  var RQK='kalyan_ren_q_v1', busy=false;
+  function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+  function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){ console.warn('[KE]',e); } }
+  function $(i){ return document.getElementById(i); }
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+  function enc(v){ return encodeURIComponent(String(v)); }
+  function gsUrl(){ try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; } }
+  /* Sheet (Apps Script) ko bhejo; URL na ho to chhod do */
+  function gsPost(obj){ var u=gsUrl(); if(!u) return Promise.resolve(true);
+    return fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(obj)}).then(function(){ return true; }); }
+  /* Database: 5xx/network = dobara koshish; 4xx = pakki galti, atkao mat */
+  function sbDo(path,method,body){ var sb=null; try{ sb=getSB(); }catch(e){ sb=null; } if(!sb) return Promise.resolve(true);
+    return sbFetch(sb,path,method,body).then(function(r){ if(r&&r.ok) return true; if(r&&r.status>=400&&r.status<500){ console.warn('[KE] db',method,path,r.status); return true; } return false; }); }
+  function stepsOf(it){
+    var n=it.n, o=it.o, m=it.m;
+    if(it.k==='prod'){
+      var ren=o&&o!==n, row=it.row;
+      return [
+        function(){ return ren?sbDo('products?name=eq.'+enc(o),'PATCH',{name:n}):Promise.resolve(true); },
+        function(){ return sbDo('products?on_conflict=name','POST',[row]); },
+        function(){ return ren?gsPost({action:'update',table:'products',key:'name',value:o,set:{name:n}}):Promise.resolve(true); },
+        function(){ return gsPost({table:'products',rows:[row]}); }
+      ];
+    }
+    var ord=!!it.orders;
+    return [
+      function(){ return sbDo('customers?mobile=eq.'+m,'PATCH',{name:n}); },
+      function(){ return sbDo('shops?mobile=eq.'+m,'PATCH',{shop_name:n}); },
+      function(){ return ord?sbDo('orders?mobile=eq.'+m,'PATCH',{shop:n}):Promise.resolve(true); },
+      function(){ return ord?sbDo('payments?mobile=eq.'+m,'PATCH',{shop:n}):Promise.resolve(true); },
+      function(){ return gsPost({action:'update',table:'customers',key:'mobile',value:m,set:{name:n}}); },
+      function(){ return gsPost({action:'update',table:'shops',key:'mobile',value:m,set:{shop_name:n}}); },
+      function(){ return ord?gsPost({action:'update',table:'orders',key:'mobile',value:m,set:{shop:n}}):Promise.resolve(true); },
+      function(){ return ord?gsPost({action:'update',table:'payments',key:'mobile',value:m,set:{shop:n}}):Promise.resolve(true); }
+    ];
+  }
+  function flush(){
+    if(busy) return; var q=J(RQK,[]); if(!q.length) return;
+    if(typeof navigator!=='undefined' && navigator.onLine===false) return;
+    busy=true; var it=q[0], st=stepsOf(it), i=0;
+    (function next(){
+      if(i>=st.length) return Promise.resolve(true);
+      return st[i++]().then(function(ok){ return ok? next() : false; });
+    })().catch(function(){ return false; }).then(function(ok){
+      busy=false;
+      if(ok){ var q2=J(RQK,[]), j=JSON.stringify(it); for(var x=0;x<q2.length;x++){ if(JSON.stringify(q2[x])===j){ q2.splice(x,1); break; } } S(RQK,q2); if(q2.length) setTimeout(flush,50); }
+      else setTimeout(flush,20000);
+    });
+  }
+  window.keRenEnqueue=function(it){ var q=J(RQK,[]); q.push(it); S(RQK,q.slice(-500)); flush(); };
+  window.keRenFlush=flush;
+  try{ window.addEventListener('online',function(){ setTimeout(flush,1000); }); setTimeout(flush,4500); }catch(e){ console.warn('[KE]',e); }
+
+  /* ---------- PRODUCT: naam / URL badalne ke baad ---------- */
+  window.keProdAfter=function(old,np){
+    try{
+      var ren=!!old && old!==np.name;
+      if(ren){
+        var rm=J(RM_KEY,[]); if(rm.indexOf(old)<0) rm.push(old); rm=rm.filter(function(x){ return x!==np.name; }); S(RM_KEY,rm);
+        var st=J(ST_KEY,{}); if(st && !Array.isArray(st) && st[old]!=null){ st[np.name]=st[old]; delete st[old]; S(ST_KEY,st); }
+      }
+      rebuildCatalog();
+      var row=(typeof window.keProductRow==='function')?window.keProductRow(np):{name:np.name,cat:np.cat,mrp:np.mrp,rate:np.rate,case_qty:np.caseQty,unit_label:np.unitLabel,hsn:np.hsn||'',scheme:np.scheme||'',photo_url:np.photoUrl||np.img||'',active:true};
+      window.keRenEnqueue({k:'prod',o:ren?old:'',n:np.name,row:row});
+    }catch(e){ console.warn('[KE]',e); }
+  };
+
+  /* ---------- SHOP NAAM MODIFY: naya alag page ---------- */
+  function allShops(){ var out=[], seen={};
+    try{ (getFullCustomerListData()||[]).forEach(function(c){ var m=String(c.mobile||'').replace(/\D/g,'').slice(-10); if(!m||seen[m]) return; seen[m]=1; out.push({name:c.name||c.shopName||'',mobile:m}); }); }catch(e){ console.warn('[KE]',e); }
+    return out.sort(function(a,b){ return a.name.localeCompare(b.name); }); }
+  var openM='';
+  window.renderShopNameList=function(){
+    var box=$('snList'); if(!box) return;
+    var q=(($('snSearch')||{}).value||'').toLowerCase();
+    var list=allShops().filter(function(c){ return !q || c.name.toLowerCase().indexOf(q)>=0 || c.mobile.indexOf(q)>=0; });
+    if(!list.length){ box.innerHTML='<p style="color:#888;font-size:14px;background:#fff;border-radius:12px;padding:14px">Koi shop nahi mili.</p>'; return; }
+    box.innerHTML=list.slice(0,200).map(function(c){
+      var open=(openM===c.mobile);
+      var form=open?('<div style="margin-top:10px;display:grid;gap:8px">'
+        +'<input id="snNew_'+c.mobile+'" value="'+esc(c.name)+'" placeholder="Shop ka naya naam *" style="padding:10px;border:1.5px solid #ccc;border-radius:8px;font-size:15px">'
+        +'<label style="font-size:13px;color:#444;display:flex;gap:8px;align-items:center"><input type="checkbox" id="snOrd_'+c.mobile+'" checked> Purane orders aur payments me bhi naam badlo</label>'
+        +'<button data-m="'+c.mobile+'" onclick="saveShopName(this.dataset.m)" style="background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:13px;font-size:16px;font-weight:900;cursor:pointer">✅ NAAM SAVE KARO</button></div>'):'';
+      return '<div style="background:#fff;border:2px solid '+(open?'#1A8A3A':'#ddd')+';border-radius:12px;padding:12px">'
+        +'<div data-m="'+c.mobile+'" onclick="toggleShopName(this.dataset.m)" style="display:flex;align-items:center;cursor:pointer"><div style="flex:1"><b style="font-size:16px">'+esc(c.name)+'</b><br><span style="font-size:13px;color:#555">📞 '+c.mobile+'</span></div><span style="font-size:18px;font-weight:900;color:#1A8A3A">'+(open?'▲':'▼')+'</span></div>'+form+'</div>';
+    }).join('');
+  };
+  window.toggleShopName=function(m){ openM=(openM===m)?'':m; window.renderShopNameList(); };
+  window.openShopNamePage=function(){
+    try{ hideMainPagesForDetail(); }catch(e){ console.warn('[KE]',e); }
+    var p=$('shopNamePage'); if(p) p.style.display='block';
+    openM=''; var sq=$('snSearch'); if(sq) sq.value='';
+    window.renderShopNameList(); try{ window.scrollTo(0,0); }catch(e){ console.warn('[KE]',e); }
+  };
+  window.closeShopNamePage=function(){
+    var p=$('shopNamePage'); if(p) p.style.display='none';
+    var md=$('modifyDeletePage'); if(md) md.style.display='block';
+    try{ window.scrollTo(0,0); }catch(e){ console.warn('[KE]',e); }
+  };
+  window.saveShopName=function(m){
+    var el=$('snNew_'+m); if(!el) return;
+    var nn=window.titleCase((el.value||'').trim());
+    if(nn.length<2){ alert('⚠️ Shop ka naam likho (kam se kam 2 akshar)'); return; }
+    var cur=''; allShops().forEach(function(c){ if(c.mobile===m) cur=c.name; });
+    if(nn===cur){ alert('Naam pehle jaisa hi hai, kuch badla nahi.'); return; }
+    var withOrders=!!(($('snOrd_'+m)||{}).checked);
+    var same=function(x){ return String(x||'').replace(/\D/g,'').slice(-10)===m; };
+    var cl=J('kalyan_customers_v1',[]), cu=null; cl.forEach(function(c){ if(same(c.mobile)){ c.name=nn; cu=c; } }); S('kalyan_customers_v1',cl);
+    var sl=J('kalyan_shops_v1',[]), sh=null; sl.forEach(function(c){ if(same(c.mobile)){ c.shopName=nn; c.name=nn; sh=c; } }); S('kalyan_shops_v1',sl);
+    var nOrd=0;
+    if(withOrders){ var ol=J('kalyan_orders_v1',[]); ol.forEach(function(o){ if(same(o.mobile)){ o.shop=nn; nOrd++; } }); S('kalyan_orders_v1',ol); }
+    try{ var g=J(GATE_KEY,null); if(g && same(g.mobile)){ g.shop=nn; S(GATE_KEY,g); } }catch(e){ console.warn('[KE]',e); }
+    window.keRenEnqueue({k:'shop',m:m,n:nn,orders:withOrders});
+    try{ if(cu && typeof pushCustomerToSb==='function') pushCustomerToSb({name:nn,mobile:m,addr:cu.addr||'',gst:cu.gst||''}); }catch(e){ console.warn('[KE]',e); }
+    try{ if(sh && typeof pushShopToSb==='function') pushShopToSb(sh); }catch(e){ console.warn('[KE]',e); }
+    openM=''; window.renderShopNameList();
+    alert('✅ Shop ka naam badla!\n'+cur+' → '+nn+(withOrders?'\n(Phone ke '+nOrd+' purane orders me bhi)':'')+'\nDatabase aur Sheet me bhi ja raha hai.');
+  };
+  /* page + menu ka button (naya alag page: purani screen is par overlap nahi hoti) */
+  function mount(){
+    if(!$('shopNamePage')){
+      var d=document.createElement('div'); d.id='shopNamePage';
+      d.style.cssText='display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh';
+      d.innerHTML='<div style="background:#1A8A3A;color:#fff;border-radius:12px;padding:16px;text-align:center"><h2 style="font-size:22px">🏪 SHOP NAAM MODIFY</h2><p style="font-size:13px;margin-top:4px">Shop ka naam badlo — customer, shop, orders, database aur Sheet me</p></div>'
+        +'<div style="display:grid;gap:10px;margin-top:12px"><input id="snSearch" oninput="renderShopNameList()" placeholder="🔍 Shop ka naam ya mobile dhundo" style="padding:12px;border:1.5px solid #ccc;border-radius:10px;font-size:15px"><div id="snList" style="display:grid;gap:10px"></div>'
+        +'<button onclick="closeShopNamePage()" style="background:#eee;color:#000;border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:900;cursor:pointer">⬅️ BACK</button></div>';
+      document.body.appendChild(d);
+    }
+    var body=$('modifyDeletePageBody');
+    if(body && !$('snMenuCard')){
+      var c=document.createElement('div'); c.id='snMenuCard'; c.style.cssText='background:#fff;border:2px solid #1A8A3A;border-radius:12px;padding:16px';
+      c.innerHTML='<b style="font-size:18px;color:#1A8A3A">🏪 SHOP NAAM</b><br><span style="font-size:13px;color:#666">Shop ka naam badlo (purane orders me bhi)</span><br><button onclick="openShopNamePage()" style="margin-top:10px;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:900;cursor:pointer">✏️ SHOP NAAM MODIFY</button>';
+      body.appendChild(c);
+    }
+  }
+  mount();
+  /* hideMainPagesForDetail me bhi ye page band ho */
+  var _h=window.hideMainPagesForDetail;
+  if(typeof _h==='function'){ window.hideMainPagesForDetail=function(){ var r=_h.apply(this,arguments); var p=$('shopNamePage'); if(p) p.style.display='none'; return r; }; }
+})();
+</script>
+
 </body>
 </html>
