@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -248,6 +248,16 @@ body.showEsc #escBtn{display:block}
 <script>/* KE KEEP-ALIVE: pichhla login saved hai to gate ek pal bhi na dikhe */
 try{ if(localStorage.getItem('kalyan_session_v1')){ document.documentElement.classList.add('keResume'); setTimeout(function(){ document.documentElement.classList.remove('keResume'); },7000); } }catch(e){console.warn('[KE]',e);}
 </script>
+<style id="ver102css">
+/* VER102: phone par form screen se bahar nahi nikalta (grid column ab box ke hisaab se nahi failta) */
+#modifyProductPage,#shopNamePage{box-sizing:border-box;max-width:100%;overflow-x:hidden}
+#modifyProductList,#snList{grid-template-columns:minmax(0,1fr)}
+#modifyProductList>div,#snList>div{min-width:0;box-sizing:border-box}
+#modifyProductList div[style*="display:grid"],#shopNamePage div[style*="display:grid"]{grid-template-columns:minmax(0,1fr)}
+#modifyProductList input,#modifyProductList select,#snList input:not([type=checkbox]),#snSearch{min-width:0;max-width:100%;box-sizing:border-box}
+#modifyProductList div[style*="display:grid"]>input,#modifyProductList div[style*="display:grid"]>select,#snList div[style*="display:grid"]>input:not([type=checkbox]),#snSearch{width:100%}
+#modifyProductList div[style*="display:flex"]>input,#modifyProductList div[style*="display:flex"]>select{min-width:0}
+</style>
 </head>
 <body class="gateLocked">
 
