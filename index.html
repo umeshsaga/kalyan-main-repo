@@ -8405,7 +8405,8 @@ setTimeout(addBtn,1500);setTimeout(addBtn,4000);
 })();
 </script>
 <style id="ver103css">
-/* VER103: Find & Select toolbars across all pages (mobile-safe, no horizontal overflow) */
+/* VER103: Standalone Orders Find/Modify/Delete page + Find & Select toolbars across all pages */
+#orderOptionsList.keStandalone{position:relative;z-index:100;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh;box-sizing:border-box}
 .keFsBar{background:#fff;border:1.5px solid #1A8A3A;border-radius:12px;padding:10px;margin:8px 0 10px;box-sizing:border-box;max-width:100%}
 .keFsBar *{box-sizing:border-box;min-width:0}
 .keFsSearchWrap{position:relative;margin-bottom:8px}
@@ -8427,7 +8428,7 @@ setTimeout(addBtn,1500);setTimeout(addBtn,4000);
 </style>
 
 <script>
-/* ===== VER103: FIND + SELECT ACROSS ALL PAGES ===== */
+/* ===== VER103: NO PAGE OVERLAP + FIND & SELECT ACROSS ALL PAGES ===== */
 (function(){
 'use strict';
 function $(i){ return document.getElementById(i); }
@@ -8438,6 +8439,58 @@ function m10(m){ return String(m||'').replace(/\D/g,'').slice(-10); }
 function roleIsShop(){ try{ var r=getRole(); return !!(r&&r.role==='shop'); }catch(e){ return false; } }
 function isAdminSafe(){ try{ return typeof isAdmin==='function' ? isAdmin() : false; }catch(e){ return false; } }
 
+/* =====================================================================
+   0) GLOBAL PAGE OVERLAP FIX (orderOptionsList moved out of .wrap + all pages hidden cleanly)
+   ===================================================================== */
+var ALL_SUBPAGES=[
+  'orderOptionsList','orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage',
+  'addPage','removePage','cloudPage','syncPage','backupPage','newPage','modifyDeletePage','modifyProductPage',
+  'shopInfoPage','shopNamePage','customerViewPage','custTagPage','sheetSyncPage','updateCenterPage',
+  'changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage',
+  'customerListPage','addShopPage','ke96Page'
+];
+function hideAllSubpages(){
+  ALL_SUBPAGES.forEach(function(id){
+    var el=$(id); if(el) el.style.display='none';
+  });
+}
+/* Move #orderOptionsList out of .wrap so Order Page never shows underneath/over it */
+(function detachOrderOptions(){
+  var ol=$('orderOptionsList');
+  if(ol && ol.parentNode && ol.parentNode.classList && ol.parentNode.classList.contains('wrap')){
+    ol.classList.add('keStandalone');
+    document.body.appendChild(ol);
+  }
+})();
+
+var _origHideMain=window.hideMainPagesForDetail;
+window.hideMainPagesForDetail=function(){
+  if(typeof _origHideMain==='function') _origHideMain.apply(this,arguments);
+  hideAllSubpages();
+  ['historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage'].forEach(function(id){
+    var el=$(id); if(el){ try{ el.classList.remove('show'); }catch(e){} el.style.display='none'; }
+  });
+  try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){}
+};
+
+var _origShowTab=window.showTab;
+if(typeof _origShowTab==='function'){
+  window.showTab=function(){
+    hideAllSubpages();
+    return _origShowTab.apply(this,arguments);
+  };
+}
+
+var _origEsc=window.handleEsc;
+window.handleEsc=function(){
+  var ol=$('orderOptionsList');
+  if(ol && getComputedStyle(ol).display!=='none'){ backFromOrderOptions(); return; }
+  if(typeof _origEsc==='function') return _origEsc.apply(this,arguments);
+};
+
+/* =====================================================================
+   SHARED HELPERS
+   ===================================================================== */
 function orderTs(o){
   try{ if(window.KE81 && typeof KE81.ts==='function') return KE81.ts(o)||0; }catch(e){}
   try{ var d=parseDashDate(o&&o.dt); if(d&&!isNaN(d.getTime())) return d.getTime(); }catch(e){}
@@ -8544,8 +8597,7 @@ function decorateModifyDeletePage(){
     bar.innerHTML='<input id="mdOrderFindInp" type="search" placeholder="🔍 Order No, Shop, Mobile ya Item se find karo..." onkeydown="if(event.key===\'Enter\')findOrderFromMenu()" style="flex:1;min-width:0;padding:10px;border:1.5px solid #1A8A3A;border-radius:10px;font-size:14px;box-sizing:border-box"><button type="button" onclick="findOrderFromMenu(\'all\')" style="background:#1565C0;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:900;cursor:pointer;white-space:nowrap">🔍 FIND</button>';
     if(span && span.nextSibling) orderCard.insertBefore(bar, span.nextSibling);
     else orderCard.appendChild(bar);
-    var btns=orderCard.querySelectorAll('button');
-    btns.forEach(function(b){
+    orderCard.querySelectorAll('button').forEach(function(b){
       var oc=b.getAttribute('onclick')||'';
       if(oc.indexOf("showOrderOptions('modify')")>=0) b.setAttribute('onclick',"findOrderFromMenu('modify')");
       if(oc.indexOf("showOrderOptions('delete')")>=0) b.setAttribute('onclick',"findOrderFromMenu('delete')");
@@ -8564,12 +8616,14 @@ decorateModifyDeletePage();
 
 function ensureOrderOptUI(){
   var box=$('orderOptionsList'); if(!box) return null;
+  box.classList.add('keStandalone');
+  if(box.parentNode!==document.body) document.body.appendChild(box);
   if($('orderOptControls') && $('orderOptResults')) return box;
   box.innerHTML=
     '<div id="orderOptControls">'
-    +'<button type="button" onclick="backFromOrderOptions()" style="margin:0 0 10px;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:900;cursor:pointer">← BACK (MODIFY / DELETE)</button>'
+    +'<div style="background:#1A8A3A;color:#fff;border-radius:12px;padding:14px;text-align:center;margin-bottom:10px"><h2 id="orderOptHead" style="font-size:20px;margin:0">🔍 ORDERS</h2><p id="orderOptTitle" style="font-size:12px;margin:4px 0 0;opacity:.95"></p></div>'
+    +'<button type="button" onclick="backFromOrderOptions()" style="width:100%;margin:0 0 8px;background:#fff;color:#1A8A3A;border:2px solid #1A8A3A;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:900;cursor:pointer">← BACK (MODIFY / DELETE)</button>'
     +'<div class="keFsBar">'
-    +'<p id="orderOptTitle" style="font-weight:900;font-size:14px;margin:0 0 8px;color:#1A8A3A"></p>'
     +'<div class="keFsSearchWrap"><input id="ooSearch" class="keFsSearch" type="search" autocomplete="off" placeholder="🔍 Find: Shop, Mobile, Order No, Item, Salesman, Rs..." oninput="KE._ooOnFilter(\'q\')"><button id="ooClr" type="button" class="keFsClear" onclick="KE._ooClearQ()">✖</button></div>'
     +'<div class="keFsChips">'
     +'<button type="button" class="keFsChip" data-p="all" onclick="KE._ooSetPeriod(\'all\')">Sab din</button>'
@@ -8587,13 +8641,14 @@ function ensureOrderOptUI(){
     +'<div class="keFsMeta"><span id="ooCount"></span><button id="ooResetBtn" type="button" class="keFsBtn ghost" style="display:none" onclick="KE._ooReset()">↺ Reset</button></div>'
     +'<div class="keFsBulk" id="ooBulkBar"></div>'
     +'</div></div>'
-    +'<div id="orderOptResults"></div>';
+    +'<div id="orderOptResults"></div>'
+    +'<button type="button" onclick="backFromOrderOptions()" style="width:100%;margin-top:12px;background:#fff;color:#D32F2F;border:1.5px solid #D32F2F;border-radius:12px;padding:13px;font-size:15px;font-weight:900;cursor:pointer">← BACK</button>';
   return box;
 }
 KE._ooOnFilter=function(what){
   var st=KE._ooState;
   if(what==='q'){ st.q=($('ooSearch')||{}).value||''; st.limit=50; }
-  if(what==='date'){ st.date=($('ooDate')||{}).value||''; if(st.date) st.period='date'; else st.period='all'; st.limit=50; }
+  if(what==='date'){ st.date=($('ooDate')||{}).value||''; st.period=st.date?'date':'all'; st.limit=50; }
   if(what==='pay'){ st.pay=($('ooPay')||{}).value||'ALL'; st.limit=50; }
   if(what==='stage'){ st.stage=($('ooStage')||{}).value||'ALL'; st.limit=50; }
   if(what==='salesman'){ st.salesman=($('ooSalesman')||{}).value||'ALL'; st.limit=50; }
@@ -8632,10 +8687,8 @@ window.showOrderOptions=function(mode, initialQuery){
   KE._orderOptMode=mode||'all';
   KE._ooSel={};
   KE._ooState={q:(initialQuery||'').trim(), period:'all', date:'', stage:'ALL', pay:'ALL', salesman:'ALL', limit:50};
-  try{
-    ['modifyDeletePage','newPage','addPage','removePage','cloudPage','syncPage','backupPage','modifyProductPage','customerListPage','addShopPage'].forEach(function(id){ var e=$(id); if(e) e.style.display='none'; });
-  }catch(e){}
-  try{ if(typeof showTab==='function') showTab('order'); }catch(e){}
+  /* Hide Order Page (.wrap + #orderBottom) and all other screens cleanly so NOTHING overlaps */
+  hideMainPagesForDetail();
   var box=ensureOrderOptUI(); if(!box) return;
   box.style.display='block';
   if($('ooSearch')) $('ooSearch').value=KE._ooState.q;
@@ -8644,20 +8697,22 @@ window.showOrderOptions=function(mode, initialQuery){
   if($('ooStage')) $('ooStage').value='ALL';
   if($('ooSalesman')) $('ooSalesman').value='ALL';
   renderOrderOptionsList();
-  try{ window.scrollTo(0,0); box.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+  try{ window.scrollTo(0,0); }catch(e){}
 };
 
 window.renderOrderOptionsList=function(){
   var box=ensureOrderOptUI(); if(!box) return;
   var resBox=$('orderOptResults'); if(!resBox) return;
   var mode=KE._orderOptMode||'all', st=KE._ooState;
+  var heads={all:'🔍 FIND / MANAGE ORDERS', modify:'✏️ MODIFY ORDER', delete:'🗑️ DELETE ORDER', update:'✏️ UPDATE ORDER', bill:'🧾 ORDER BILLS'};
   var title={
-    all:'🔍 FIND / MANAGE ORDERS — Modify, Delete ya Bill dekho',
-    modify:'✏️ MODIFY ORDER — find karke MODIFY dabao',
-    delete:'🗑️ DELETE ORDER — find / select karke DELETE dabao',
-    update:'✏️ UPDATE ORDER — find karke UPDATE dabao',
-    bill:'🧾 ORDER KA BILL — find karke BILL PAGE dabao'
-  }[mode]||'ORDER LIST';
+    all:'Find, Modify, Delete ya Bill dekho',
+    modify:'Find karke MODIFY dabao',
+    delete:'Find / Select karke DELETE dabao',
+    update:'Find karke UPDATE dabao',
+    bill:'Find karke BILL PAGE dabao'
+  }[mode]||'Order List';
+  if($('orderOptHead')) $('orderOptHead').textContent=heads[mode]||'🔍 ORDERS';
   if($('orderOptTitle')) $('orderOptTitle').textContent=title;
   if($('ooClr')) $('ooClr').style.display=st.q?'block':'none';
   document.querySelectorAll('#orderOptControls .keFsChip').forEach(function(c){
@@ -8665,17 +8720,14 @@ window.renderOrderOptionsList=function(){
   });
 
   var arr=J('kalyan_orders_v1',[]);
-  /* Populate salesmen dropdown */
   var smSel=$('ooSalesman');
   if(smSel){
     var smMap={}; arr.forEach(function(o){ if(o.salesman) smMap[o.salesman]=1; });
-    var smList=Object.keys(smMap).sort();
     var curSm=st.salesman;
-    smSel.innerHTML='<option value="ALL">🧑‍💼 Sab Salesman</option><option value="__DIRECT__">🏪 Direct / Shop</option>'+smList.map(function(s){ return '<option value="'+esc(s)+'">'+esc(s)+'</option>'; }).join('');
+    smSel.innerHTML='<option value="ALL">🧑‍💼 Sab Salesman</option><option value="__DIRECT__">🏪 Direct / Shop</option>'+Object.keys(smMap).sort().map(function(s){ return '<option value="'+esc(s)+'">'+esc(s)+'</option>'; }).join('');
     if(curSm && smSel.querySelector('option[value="'+curSm.replace(/"/g,'\\"')+'"]')) smSel.value=curSm;
   }
 
-  /* Sort newest-first */
   var indexed=arr.map(function(o,i){ return {o:o, t:orderTs(o), i:i}; });
   indexed.sort(function(a,b){ return (b.t-a.t)||(a.i-b.i); });
 
@@ -8704,7 +8756,6 @@ window.renderOrderOptionsList=function(){
   if($('ooResetBtn')) $('ooResetBtn').style.display=activeFilter?'inline-block':'none';
   if($('ooCount')) $('ooCount').textContent='Mile: '+filtered.length+' / '+arr.length+' orders'+(fuzzy?' (milte-julte)':'');
 
-  /* Bulk Select bar */
   var bulk=$('ooBulkBar');
   if(bulk){
     var selNos=Object.keys(KE._ooSel).filter(function(k){ return KE._ooSel[k]; });
@@ -8753,7 +8804,7 @@ function ensureModifyProductBar(){
   if($('mpFindBar')) return;
   var bar=document.createElement('div'); bar.id='mpFindBar'; bar.className='keFsBar';
   bar.innerHTML=
-    '<div class="keFsSearchWrap"><input id="modifyProductSearch" class="keFsSearch" type="search" placeholder="🔍 Product naam ya category dhundo..." oninput="renderModifyProductList()"><button id="mpClr" type="button" class="keFsClear" onclick="$(\'modifyProductSearch\').value=\'\';renderModifyProductList()">✖</button></div>'
+    '<div class="keFsSearchWrap"><input id="modifyProductSearch" class="keFsSearch" type="search" placeholder="🔍 Product naam ya category dhundo..." oninput="renderModifyProductList()"><button id="mpClr" type="button" class="keFsClear" onclick="document.getElementById(\'modifyProductSearch\').value=\'\';renderModifyProductList()">✖</button></div>'
     +'<select id="mpCatFilter" class="keFsSelInp" style="margin-bottom:8px" onchange="renderModifyProductList()"><option value="ALL">📦 Sab Category</option></select>'
     +'<div class="keFsMeta"><span id="mpCount"></span></div>'
     +'<div class="keFsBulk" id="mpBulkBar"></div>';
@@ -8780,7 +8831,6 @@ if(typeof _omp==='function'){
     return r;
   };
 }
-var _rmpl=window.renderModifyProductList;
 window.renderModifyProductList=function(){
   ensureModifyProductBar();
   var box=$('modifyProductList'); if(!box) return;
@@ -8795,9 +8845,7 @@ window.renderModifyProductList=function(){
   var q=($('modifyProductSearch')||{}).value||'';
   if($('mpClr')) $('mpClr').style.display=q?'block':'none';
   var fc=catSel?catSel.value:'ALL';
-  var list=all.filter(function(p){
-    return (fc==='ALL'||p.cat===fc) && wordsMatch(q, (p.name||'')+' '+(p.cat||''));
-  });
+  var list=all.filter(function(p){ return (fc==='ALL'||p.cat===fc) && wordsMatch(q, (p.name||'')+' '+(p.cat||'')); });
   KE._mpVisNames=list.map(function(p){ return p.name; });
   if($('mpCount')) $('mpCount').textContent='Mile: '+list.length+' / '+all.length+' products';
 
@@ -8865,7 +8913,6 @@ KE._rm2BulkRestore=function(){
   S(RM_KEY, getRemovedNames().filter(function(n){ return !set[n]; }));
   KE._rm2Sel={}; rebuildCatalog(); renderRemoveList();
 };
-var _rrl=window.renderRemoveList;
 window.renderRemoveList=function(){
   ensureRemoveBar();
   var all=getCatalog(), catSel=$('rmCatFilter');
@@ -8881,7 +8928,7 @@ window.renderRemoveList=function(){
   if(bb){
     var sn=Object.keys(KE._rmSel).filter(function(k){ return KE._rmSel[k]; });
     var ac=KE._rmVis.length>0 && KE._rmVis.every(function(n){ return !!KE._rmSel[n]; });
-    bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="(KE._rmVis||[]).forEach(function(n){if(arguments[0])KE._rmSel[n]=1;else delete KE._rmSel[n];}.bind(null,this.checked));renderRemoveList()"> Select All ('+KE._rmVis.length+')</label>'
+    bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="var c=this.checked;(KE._rmVis||[]).forEach(function(n){if(c)KE._rmSel[n]=1;else delete KE._rmSel[n];});renderRemoveList()"> Select All ('+KE._rmVis.length+')</label>'
       +(sn.length?'<button type="button" class="keFsBtn red" onclick="KE._rmBulkDel()">🗑️ REMOVE SELECTED ('+sn.length+')</button>':'');
   }
   $('removeList').innerHTML=cat.length ? cat.map(function(p){
@@ -8899,7 +8946,7 @@ window.renderRemoveList=function(){
   if(b2){
     var sn2=Object.keys(KE._rm2Sel).filter(function(k){ return KE._rm2Sel[k]; });
     var ac2=rem.length>0 && rem.every(function(n){ return !!KE._rm2Sel[n]; });
-    b2.innerHTML=rem.length?('<label><input type="checkbox" '+(ac2?'checked':'')+' onchange="(KE._rm2Vis||[]).forEach(function(n){if(arguments[0])KE._rm2Sel[n]=1;else delete KE._rm2Sel[n];}.bind(null,this.checked));renderRemoveList()"> Select All ('+rem.length+')</label>'
+    b2.innerHTML=rem.length?('<label><input type="checkbox" '+(ac2?'checked':'')+' onchange="var c=this.checked;(KE._rm2Vis||[]).forEach(function(n){if(c)KE._rm2Sel[n]=1;else delete KE._rm2Sel[n];});renderRemoveList()"> Select All ('+rem.length+')</label>'
       +(sn2.length?'<button type="button" class="keFsBtn" onclick="KE._rm2BulkRestore()">♻️ RESTORE SELECTED ('+sn2.length+')</button>':'')):'';
   }
   $('removedList').innerHTML=rem.length ? rem.map(function(n){
@@ -8919,7 +8966,7 @@ function ensureDeliveryBar(){
   if($('delivFindBar')) return;
   var bar=document.createElement('div'); bar.id='delivFindBar'; bar.className='keFsBar';
   bar.innerHTML=
-    '<div class="keFsSearchWrap"><input id="delivSearch" class="keFsSearch" type="search" placeholder="🔍 Find: Shop, Mobile, Order No, Item, Driver, Beat..." oninput="renderDelivery()"><button id="delivClr" type="button" class="keFsClear" onclick="$(\'delivSearch\').value=\'\';renderDelivery()">✖</button></div>'
+    '<div class="keFsSearchWrap"><input id="delivSearch" class="keFsSearch" type="search" placeholder="🔍 Find: Shop, Mobile, Order No, Item, Driver, Beat..." oninput="renderDelivery()"><button id="delivClr" type="button" class="keFsClear" onclick="document.getElementById(\'delivSearch\').value=\'\';renderDelivery()">✖</button></div>'
     +'<div class="keFsGrid">'
     +'<select id="delivStageFilter" class="keFsSelInp" onchange="renderDelivery()"><option value="ALL">📦 Sab Stage</option><option value="order">🛒 Order Received</option><option value="godown">🏭 Godown</option><option value="packing">📦 Packing</option><option value="delivery">🚚 Out for Delivery</option><option value="delivered">✅ Delivered</option></select>'
     +'<select id="delivSmFilter" class="keFsSelInp" onchange="renderDelivery()"><option value="ALL">🧑‍💼 Sab Salesman</option></select>'
@@ -8957,7 +9004,6 @@ KE._delivAdvanceSelected=function(){
   renderDelivery(); try{ renderHistory(); }catch(e){}
   alert('✅ '+changed.length+' orders agle stage par chale gaye');
 };
-var _rdel=window.renderDelivery;
 window.renderDelivery=function(){
   ensureDeliveryBar();
   var arr=J('kalyan_orders_v1',[]);
@@ -8970,7 +9016,6 @@ window.renderDelivery=function(){
   var q=($('delivSearch')||{}).value||'', fs=($('delivStageFilter')||{}).value||'ALL', fsm=smSel?smSel.value:'ALL';
   if($('delivClr')) $('delivClr').style.display=q?'block':'none';
 
-  /* Godown Pick List (filtered if search/salesman active) */
   var pick={};
   arr.forEach(function(o){
     if(getStage(o)==='order'||getStage(o)==='godown'){
@@ -9022,7 +9067,7 @@ function ensureHistoryBar(){
       +'<select id="histPayF" class="keFsSelInp" onchange="renderHistory()"><option value="ALL">💳 Sab Payment</option><option value="pending">⏳ Credit / Part</option><option value="paid">✅ Paid</option></select>'
       +'<select id="histStageF" class="keFsSelInp" onchange="renderHistory()"><option value="ALL">📦 Sab Stage</option><option value="order">🛒 Order</option><option value="godown">🏭 Godown</option><option value="packing">📦 Packing</option><option value="delivery">🚚 Delivery</option><option value="delivered">✅ Delivered</option></select>'
       +'<select id="histSmF" class="keFsSelInp" onchange="renderHistory()"><option value="ALL">🧑‍💼 Sab Salesman</option></select>'
-      +'<button type="button" class="keFsBtn ghost" onclick="$(\'histSearch\').value=\'\';$(\'histPayF\').value=\'ALL\';$(\'histStageF\').value=\'ALL\';$(\'histSmF\').value=\'ALL\';renderHistory()">↺ Clear Find</button>'
+      +'<button type="button" class="keFsBtn ghost" onclick="document.getElementById(\'histSearch\').value=\'\';document.getElementById(\'histPayF\').value=\'ALL\';document.getElementById(\'histStageF\').value=\'ALL\';document.getElementById(\'histSmF\').value=\'ALL\';renderHistory()">↺ Clear Find</button>'
       +'</div>'
       +'<div class="keFsBulk" id="histBulkBar"></div>';
     hs.insertAdjacentElement('afterend', d);
@@ -9045,13 +9090,15 @@ function renderHistBulk(){
   if(sel.length){
     h+='<button type="button" class="keFsBtn org" onclick="KE._histCsvSel()">⬇ CSV ('+sel.length+')</button>';
     if(isAdminSafe()){
-      h+='<button type="button" class="keFsBtn blue" onclick="printBillsByNos(Object.keys(KE._histSel).filter(function(k){return KE._histSel[k];}))">🖨️ PRINT</button>';
-      h+='<button type="button" class="keFsBtn red" onclick="var s=Object.keys(KE._histSel).filter(function(k){return KE._histSel[k];});KE._histSel={};bulkDeleteOrders(s)">🗑️ DELETE</button>';
+      h+='<button type="button" class="keFsBtn blue" onclick="KE._histPrintSel()">🖨️ PRINT</button>';
+      h+='<button type="button" class="keFsBtn red" onclick="KE._histDelSel()">🗑️ DELETE</button>';
     }
     h+='<button type="button" class="keFsBtn ghost" onclick="KE._histSel={};renderHistory()">✖ Clear</button>';
   }
   bb.innerHTML=h;
 }
+KE._histPrintSel=function(){ printBillsByNos(Object.keys(KE._histSel).filter(function(k){ return KE._histSel[k]; })); };
+KE._histDelSel=function(){ var s=Object.keys(KE._histSel).filter(function(k){ return KE._histSel[k]; }); KE._histSel={}; bulkDeleteOrders(s); };
 var _rh=window.renderHistory;
 if(typeof _rh==='function'){
   window.renderHistory=function(){
@@ -9111,6 +9158,7 @@ function ensureVasuliBar(){
 }
 KE._vasToggle=function(no,c){ if(c) KE._vasSel[no]=1; else delete KE._vasSel[no]; renderVasuli(); };
 KE._vasToggleAll=function(c){ (KE._vasVisNos||[]).forEach(function(no){ if(c) KE._vasSel[no]=1; else delete KE._vasSel[no]; }); renderVasuli(); };
+KE._vasPrintSel=function(){ printBillsByNos(Object.keys(KE._vasSel).filter(function(k){ return KE._vasSel[k]; })); };
 var _rvas=window.renderVasuli;
 if(typeof _rvas==='function'){
   window.renderVasuli=function(){
@@ -9150,7 +9198,7 @@ if(typeof _rvas==='function'){
         var allChk=vis.length>0 && vis.every(function(n){ return !!KE._vasSel[n]; });
         var h='<label><input type="checkbox" '+(allChk?'checked':'')+' onchange="KE._vasToggleAll(this.checked)"> Select All ('+vis.length+')</label>';
         if(sel.length){
-          if(isAdminSafe()) h+='<button type="button" class="keFsBtn blue" onclick="printBillsByNos(Object.keys(KE._vasSel).filter(function(k){return KE._vasSel[k];}))">🖨️ PRINT SELECTED ('+sel.length+')</button>';
+          if(isAdminSafe()) h+='<button type="button" class="keFsBtn blue" onclick="KE._vasPrintSel()">🖨️ PRINT SELECTED ('+sel.length+')</button>';
           h+='<button type="button" class="keFsBtn ghost" onclick="KE._vasSel={};renderVasuli()">✖ Clear</button>';
         }
         bb.innerHTML=h;
@@ -9160,7 +9208,6 @@ if(typeof _rvas==='function'){
   };
 }
 
-/* showBillOptions — replace 20-order slice with Find + Select across ALL bills */
 window.showBillOptions=function(mode){
   KE._billOptMode=mode||'detail';
   KE._boSel={}; KE._boQ=''; KE._boPay='ALL'; KE._boLimit=40;
@@ -9169,7 +9216,7 @@ window.showBillOptions=function(mode){
   box.innerHTML=
     '<div class="keFsBar" style="margin:0">'
     +'<p id="boTitle" style="font-weight:900;font-size:13px;margin:0 0 8px;color:#E65100"></p>'
-    +'<div class="keFsSearchWrap"><input id="boSearch" class="keFsSearch" type="search" placeholder="🔍 Find: Shop, Mobile, Order No, Item..." oninput="KE._boQ=this.value;KE._boLimit=40;KE.renderBillOptions()"><button id="boClr" type="button" class="keFsClear" onclick="$(\'boSearch\').value=\'\';KE._boQ=\'\';KE.renderBillOptions()">✖</button></div>'
+    +'<div class="keFsSearchWrap"><input id="boSearch" class="keFsSearch" type="search" placeholder="🔍 Find: Shop, Mobile, Order No, Item..." oninput="KE._boQ=this.value;KE._boLimit=40;KE.renderBillOptions()"><button id="boClr" type="button" class="keFsClear" onclick="document.getElementById(\'boSearch\').value=\'\';KE._boQ=\'\';KE.renderBillOptions()">✖</button></div>'
     +'<div class="keFsGrid"><select id="boPayF" class="keFsSelInp" onchange="KE._boPay=this.value;KE._boLimit=40;KE.renderBillOptions()"><option value="ALL">💳 Sab Bills</option><option value="pending">⏳ Pending / Credit</option><option value="paid">✅ Paid</option></select><span id="boCount" style="align-self:center;font-size:12px;font-weight:900;color:#1A8A3A"></span></div>'
     +'<div class="keFsBulk" id="boBulkBar"></div>'
     +'<div id="boResults" style="margin-top:8px"></div>'
@@ -9177,6 +9224,8 @@ window.showBillOptions=function(mode){
   KE.renderBillOptions();
   try{ box.scrollIntoView({behavior:'smooth'}); }catch(e){}
 };
+KE._boToggleAll=function(c){ (KE._boVisNos||[]).forEach(function(n){ if(c) KE._boSel[n]=1; else delete KE._boSel[n]; }); KE.renderBillOptions(); };
+KE._boPrintSel=function(){ printBillsByNos(Object.keys(KE._boSel).filter(function(k){ return KE._boSel[k]; })); };
 KE.renderBillOptions=function(){
   var res=$('boResults'); if(!res) return;
   var mode=KE._billOptMode||'detail', q=KE._boQ||'', pf=KE._boPay||'ALL';
@@ -9198,8 +9247,8 @@ KE.renderBillOptions=function(){
   if(bb){
     var sel=Object.keys(KE._boSel).filter(function(k){ return KE._boSel[k]; });
     var ac=KE._boVisNos.length>0 && KE._boVisNos.every(function(n){ return !!KE._boSel[n]; });
-    var h='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="(KE._boVisNos||[]).forEach(function(n){if(arguments[0])KE._boSel[n]=1;else delete KE._boSel[n];}.bind(null,this.checked));KE.renderBillOptions()"> Select All ('+KE._boVisNos.length+')</label>';
-    if(sel.length && isAdminSafe()) h+='<button type="button" class="keFsBtn blue" onclick="printBillsByNos(Object.keys(KE._boSel).filter(function(k){return KE._boSel[k];}))">🖨️ PRINT SELECTED ('+sel.length+')</button>';
+    var h='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="KE._boToggleAll(this.checked)"> Select All ('+KE._boVisNos.length+')</label>';
+    if(sel.length && isAdminSafe()) h+='<button type="button" class="keFsBtn blue" onclick="KE._boPrintSel()">🖨️ PRINT SELECTED ('+sel.length+')</button>';
     bb.innerHTML=h;
   }
   if(!list.length){ res.innerHTML='<p style="color:#888;font-size:13px">Koi bill nahi mila.</p>'; return; }
@@ -9231,6 +9280,7 @@ function ensureStockBar(){
     +'<div class="keFsBulk" id="stBulkBar"></div>';
   ss.insertAdjacentElement('afterend', d);
 }
+KE._stToggleAll=function(c){ (KE._stVis||[]).forEach(function(n){ if(c) KE._stSel[n]=1; else delete KE._stSel[n]; }); renderStock(); };
 KE._stBulkApply=function(kind){
   var ns=Object.keys(KE._stSel).filter(function(k){ return KE._stSel[k]; });
   if(!ns.length){ alert('Pehle products select karo'); return; }
@@ -9241,7 +9291,6 @@ KE._stBulkApply=function(kind){
   S(ST_KEY, s); KE._stSel={}; renderStock(); try{ rebuildCatalog(); }catch(e){}
   alert('✅ '+ns.length+' products ka stock update ho gaya');
 };
-var _rstk=window.renderStock;
 window.renderStock=function(){
   ensureStockBar();
   var q=($('stockSearch')||{}).value||'', s=getStock(), all=getCatalog();
@@ -9271,7 +9320,7 @@ window.renderStock=function(){
   if(bb){
     var sn=Object.keys(KE._stSel).filter(function(k){ return KE._stSel[k]; });
     var ac=KE._stVis.length>0 && KE._stVis.every(function(n){ return !!KE._stSel[n]; });
-    var h='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="(KE._stVis||[]).forEach(function(n){if(arguments[0])KE._stSel[n]=1;else delete KE._stSel[n];}.bind(null,this.checked));renderStock()"> Select All ('+KE._stVis.length+')</label>';
+    var h='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="KE._stToggleAll(this.checked)"> Select All ('+KE._stVis.length+')</label>';
     if(sn.length){
       h+='<input id="stBulkQty" type="number" min="0" placeholder="Qty" style="width:76px;padding:6px;border:1.5px solid #1A8A3A;border-radius:8px;font-size:13px">'
         +'<button type="button" class="keFsBtn org" onclick="KE._stBulkApply(\'set\')">SET ('+sn.length+')</button>'
@@ -9309,6 +9358,8 @@ function ensureCustListBar(){
     +'</div><div class="keFsBulk" id="custBulkBar"></div>';
   cs.insertAdjacentElement('afterend', d);
 }
+KE._custToggleAll=function(c){ (KE._custVis||[]).forEach(function(m){ if(c) KE._custSel[m]=1; else delete KE._custSel[m]; }); renderFullCustomerList(); };
+KE._custDelSel=function(){ var s=Object.keys(KE._custSel).filter(function(k){ return KE._custSel[k]; }); KE._custSel={}; bulkDeleteCustomers(s); };
 var _rfcl=window.renderFullCustomerList;
 if(typeof _rfcl==='function'){
   window.renderFullCustomerList=function(){
@@ -9350,8 +9401,8 @@ if(typeof _rfcl==='function'){
         if(!isAdminSafe()){ bb.innerHTML=''; return; }
         var sel=Object.keys(KE._custSel).filter(function(k){ return KE._custSel[k]; });
         var ac=vis.length>0 && vis.every(function(m){ return !!KE._custSel[m]; });
-        bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="(KE._custVis||[]).forEach(function(m){if(arguments[0])KE._custSel[m]=1;else delete KE._custSel[m];}.bind(null,this.checked));renderFullCustomerList()"> Select All ('+vis.length+')</label>'
-          +(sel.length?'<button type="button" class="keFsBtn red" onclick="var s=Object.keys(KE._custSel).filter(function(k){return KE._custSel[k];});KE._custSel={};bulkDeleteCustomers(s)">🗑️ DELETE SELECTED ('+sel.length+')</button><button type="button" class="keFsBtn ghost" onclick="KE._custSel={};renderFullCustomerList()">✖</button>':'');
+        bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="KE._custToggleAll(this.checked)"> Select All ('+vis.length+')</label>'
+          +(sel.length?'<button type="button" class="keFsBtn red" onclick="KE._custDelSel()">🗑️ DELETE SELECTED ('+sel.length+')</button><button type="button" class="keFsBtn ghost" onclick="KE._custSel={};renderFullCustomerList()">✖</button>':'');
       }
     }catch(e){}
     return r;
@@ -9363,10 +9414,12 @@ function ensureAdmCustBar(){
   if($('admCustBar')) return;
   var d=document.createElement('div'); d.id='admCustBar'; d.className='keFsBar';
   d.innerHTML=
-    '<div class="keFsSearchWrap"><input id="admCustSearch" class="keFsSearch" type="search" placeholder="🔍 Customer naam, mobile ya address..." oninput="renderCustomers()"><button id="admCustClr" type="button" class="keFsClear" onclick="$(\'admCustSearch\').value=\'\';renderCustomers()">✖</button></div>'
+    '<div class="keFsSearchWrap"><input id="admCustSearch" class="keFsSearch" type="search" placeholder="🔍 Customer naam, mobile ya address..." oninput="renderCustomers()"><button id="admCustClr" type="button" class="keFsClear" onclick="document.getElementById(\'admCustSearch\').value=\'\';renderCustomers()">✖</button></div>'
     +'<div class="keFsBulk" id="admCustBulkBar"></div>';
   cl.insertAdjacentElement('beforebegin', d);
 }
+KE._admCustToggleAll=function(c){ (KE._admCustVis||[]).forEach(function(m){ if(c) KE._admCustSel[m]=1; else delete KE._admCustSel[m]; }); renderCustomers(); };
+KE._admCustDelSel=function(){ var s=Object.keys(KE._admCustSel).filter(function(k){ return KE._admCustSel[k]; }); KE._admCustSel={}; bulkDeleteCustomers(s); };
 var _rcust=window.renderCustomers;
 if(typeof _rcust==='function'){
   window.renderCustomers=function(){
@@ -9395,8 +9448,8 @@ if(typeof _rcust==='function'){
       if(bb){
         var sel=Object.keys(KE._admCustSel).filter(function(k){ return KE._admCustSel[k]; });
         var ac=vis.length>0 && vis.every(function(m){ return !!KE._admCustSel[m]; });
-        bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="(KE._admCustVis||[]).forEach(function(m){if(arguments[0])KE._admCustSel[m]=1;else delete KE._admCustSel[m];}.bind(null,this.checked));renderCustomers()"> Select All ('+vis.length+')</label>'
-          +(sel.length?'<button type="button" class="keFsBtn red" onclick="var s=Object.keys(KE._admCustSel).filter(function(k){return KE._admCustSel[k];});KE._admCustSel={};bulkDeleteCustomers(s)">🗑️ REMOVE SELECTED ('+sel.length+')</button>':'');
+        bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="KE._admCustToggleAll(this.checked)"> Select All ('+vis.length+')</label>'
+          +(sel.length?'<button type="button" class="keFsBtn red" onclick="KE._admCustDelSel()">🗑️ REMOVE SELECTED ('+sel.length+')</button>':'');
       }
     }catch(e){}
     return r;
@@ -9407,6 +9460,7 @@ if(typeof _rcust==='function'){
    9) CUSTOMER VIEW (#customerViewPage / KE70) — Select + Select All for Bulk Set
    ===================================================================== */
 KE._cvSel={};
+KE._cvToggleAll=function(c){ (KE._cvVis||[]).forEach(function(m){ if(c) KE._cvSel[m]=1; else delete KE._cvSel[m]; }); decorateCvList(); };
 function decorateCvList(){
   var listEl=$('cvList'); if(!listEl) return;
   if(!$('cvSelBar')){
@@ -9430,7 +9484,7 @@ function decorateCvList(){
   if(sb){
     var sel=Object.keys(KE._cvSel).filter(function(k){ return KE._cvSel[k] && vis.indexOf(k)>=0; });
     var ac=vis.length>0 && vis.every(function(m){ return !!KE._cvSel[m]; });
-    sb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="(KE._cvVis||[]).forEach(function(m){if(arguments[0])KE._cvSel[m]=1;else delete KE._cvSel[m];}.bind(null,this.checked));decorateCvList()"> Select All ('+vis.length+')</label>'
+    sb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="KE._cvToggleAll(this.checked)"> Select All ('+vis.length+')</label>'
       +(sel.length?'<span style="font-size:12px;color:#1A8A3A">Selected: <b>'+sel.length+'</b> (SET KARO inhi par lagega)</span><button type="button" class="keFsBtn ghost" onclick="KE._cvSel={};decorateCvList()">✖ Clear</button>':'<span style="font-size:12px;color:#666">Select na ho to SET KARO sab par lagega</span>');
   }
 }
@@ -9454,7 +9508,7 @@ if(window.KE70){
 }
 
 /* =====================================================================
-   10) ADMIN DASHBOARD NEW BILLS (#adminList) — Find + Select All + Bulk Confirm
+   10) ADMIN DASHBOARD NEW BILLS (#adminList) — Select All + Bulk Confirm
    ===================================================================== */
 KE._admNewSel={};
 var _radm=window.renderAdmin;
@@ -9465,8 +9519,7 @@ if(typeof _radm==='function'){
       var al=$('adminList'); if(!al) return r;
       var newBox=al.querySelector('div[style*="FFF3E0"]');
       if(newBox && !newBox.querySelector('.admNewBulk')){
-        var items=newBox.querySelectorAll('button[onclick*="confirmBill"]');
-        var nos=[];
+        var items=newBox.querySelectorAll('button[onclick*="confirmBill"]'), nos=[];
         items.forEach(function(b){
           var mt=(b.getAttribute('onclick')||'').match(/'([^']+)'/); if(!mt) return;
           var no=mt[1]; nos.push(no);
@@ -9478,7 +9531,6 @@ if(typeof _radm==='function'){
             row.insertBefore(cb, row.firstChild);
           }
         });
-        KE._admNewNos=nos;
         if(nos.length){
           var bar=document.createElement('div'); bar.className='keFsBulk admNewBulk'; bar.style.margin='8px 0';
           bar.innerHTML='<label><input type="checkbox" onchange="var c=this.checked;document.querySelectorAll(\'.admNewSel\').forEach(function(x){x.checked=c;if(c)KE._admNewSel[x.dataset.no]=1;else delete KE._admNewSel[x.dataset.no];})"> Select All ('+nos.length+')</label>'
@@ -9512,7 +9564,7 @@ function ensureReportSearch(){
   if($('repDetailFindBar')) return;
   var d=document.createElement('div'); d.id='repDetailFindBar'; d.className='keFsBar';
   d.innerHTML=
-    '<div class="keFsSearchWrap" style="margin:0"><input id="repDetailSearch" class="keFsSearch" type="search" placeholder="🔍 Is report me find karo (Shop, Product, Salesman, Order No)..." oninput="KE._repDetailFilter()"><button id="repDetailClr" type="button" class="keFsClear" onclick="$(\'repDetailSearch\').value=\'\';KE._repDetailFilter()">✖</button></div>'
+    '<div class="keFsSearchWrap" style="margin:0"><input id="repDetailSearch" class="keFsSearch" type="search" placeholder="🔍 Is report me find karo (Shop, Product, Salesman, Order No)..." oninput="KE._repDetailFilter()"><button id="repDetailClr" type="button" class="keFsClear" onclick="document.getElementById(\'repDetailSearch\').value=\'\';KE._repDetailFilter()">✖</button></div>'
     +'<div id="repDetailMatch" style="font-size:12px;font-weight:900;color:#1A8A3A;margin-top:4px"></div>';
   body.insertAdjacentElement('beforebegin', d);
 }
@@ -9550,6 +9602,7 @@ if(typeof _orep==='function'){
    12) HISAB (#ke96Page) — Find + Date Filter + Select All + Bulk Delete
    ===================================================================== */
 KE._h96Sel={kalyan_purchases_v1:{}, kalyan_expenses_v1:{}, kalyan_salary_v1:{}};
+KE._h96Vis={};
 function setupHisabFindSelect(){
   var pg=$('ke96Page'); if(!pg) return;
   [
@@ -9557,7 +9610,7 @@ function setupHisabFindSelect(){
     {listId:'e96List', key:'kalyan_expenses_v1', barId:'h96BarE', qId:'h96QE', dId:'h96DE', ph:'🔍 Kharcha category ya detail...'},
     {listId:'s96List', key:'kalyan_salary_v1', barId:'h96BarS', qId:'h96QS', dId:'h96DS', ph:'🔍 Naam ya mahina...'}
   ].forEach(function(cfg){
-    var list=$(''+cfg.listId); if(!list) return;
+    var list=$(cfg.listId); if(!list) return;
     if(!$(cfg.barId)){
       var b=document.createElement('div'); b.id=cfg.barId; b.className='keFsBar';
       b.innerHTML=
@@ -9585,6 +9638,11 @@ KE._h96FilterBatch=function(){
     if(p.nextElementSibling && p.nextElementSibling.tagName==='HR') p.nextElementSibling.style.display=ok?'':'none';
   });
 };
+KE._h96ToggleAll=function(key, chk){
+  var m=KE._h96Sel[key]||(KE._h96Sel[key]={});
+  (KE._h96Vis[key]||[]).forEach(function(id){ if(chk) m[id]=1; else delete m[id]; });
+  KE._h96FilterAll();
+};
 KE._h96BulkDel=function(key){
   var sel=KE._h96Sel[key]||{}, ids=Object.keys(sel).filter(function(k){ return sel[k]; });
   if(!ids.length) return;
@@ -9592,7 +9650,7 @@ KE._h96BulkDel=function(key){
   var idSet={}; ids.forEach(function(id){ idSet[String(id)]=1; try{ if(window.KEH) KEH.del(key, id); }catch(e){} });
   S(key, J(key,[]).filter(function(x){ return !idSet[String(x.id)]; }));
   KE._h96Sel[key]={};
-  var tab = (key==='kalyan_purchases_v1')?'purchase':(key==='kalyan_expenses_v1'?'expense':'salary');
+  var tab=(key==='kalyan_purchases_v1')?'purchase':(key==='kalyan_expenses_v1'?'expense':'salary');
   KE96.tab(tab);
 };
 KE._h96FilterAll=function(){
@@ -9601,7 +9659,7 @@ KE._h96FilterAll=function(){
     {listId:'e96List', key:'kalyan_expenses_v1', barId:'h96BarE', qId:'h96QE', dId:'h96DE'},
     {listId:'s96List', key:'kalyan_salary_v1', barId:'h96BarS', qId:'h96QS', dId:'h96DS'}
   ].forEach(function(cfg){
-    var list=$(''+cfg.listId); if(!list) return;
+    var list=$(cfg.listId); if(!list) return;
     var q=($(cfg.qId)||{}).value||'', dt=($(cfg.dId)||{}).value||'';
     var selMap=KE._h96Sel[cfg.key]||(KE._h96Sel[cfg.key]={}), vis=[];
     [].slice.call(list.children).forEach(function(card){
@@ -9621,12 +9679,13 @@ KE._h96FilterAll=function(){
         card.insertBefore(cb, card.firstChild);
       }
     });
+    KE._h96Vis[cfg.key]=vis;
     var bulk=$(cfg.barId+'_bulk');
     if(bulk){
       var sel=Object.keys(selMap).filter(function(k){ return selMap[k] && vis.indexOf(k)>=0; });
       var ac=vis.length>0 && vis.every(function(id){ return !!selMap[id]; });
-      bulk.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="var m=KE._h96Sel[\''+cfg.key+'\'];var c=this.checked;'+JSON.stringify(vis)+'.forEach(function(id){if(c)m[id]=1;else delete m[id];});KE._h96FilterAll()"> Select All ('+vis.length+')</label>'
-        +(sel.length?'<button type="button" class="keFsBtn red" onclick="KE._h96BulkDel(\''+cfg.key+'\')">🗑️ DELETE ('+sel.length+')</button>':'');
+      bulk.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' data-k="'+cfg.key+'" onchange="KE._h96ToggleAll(this.dataset.k,this.checked)"> Select All ('+vis.length+')</label>'
+        +(sel.length?'<button type="button" class="keFsBtn red" data-k="'+cfg.key+'" onclick="KE._h96BulkDel(this.dataset.k)">🗑️ DELETE ('+sel.length+')</button>':'');
     }
   });
 };
@@ -9652,6 +9711,7 @@ function ensureSheetSearch(){
     tbl.parentNode.insertBefore(d, tbl);
   }
 }
+KE._sheetToggleAll=function(c){ (KE._sheetVis||[]).forEach(function(n){ if(c) KE._sheetSel[n]=1; else delete KE._sheetSel[n]; }); KE._sheetFilter(); };
 KE._sheetFilter=function(){
   var tb=$('sheetBody'), q=($('sheetSearch')||{}).value||''; if(!tb) return;
   var vis=[];
@@ -9659,8 +9719,7 @@ KE._sheetFilter=function(){
     var ok=wordsMatch(q, tr.textContent||'');
     tr.style.display=ok?'':'none';
     if(!ok) return;
-    var no=(tr.children[1]||tr.children[0]) ? tr.textContent.trim().split(/\s+/)[0] : '';
-    var bCell=tr.querySelector('td b'); if(bCell) no=bCell.textContent.trim();
+    var bCell=tr.querySelector('td b'), no=bCell?bCell.textContent.trim():'';
     if(no && no!=='-') vis.push(no);
     if(!tr.querySelector('.shSel')){
       var td=document.createElement('td');
@@ -9670,6 +9729,7 @@ KE._sheetFilter=function(){
       td.appendChild(cb); tr.insertBefore(td, tr.firstChild);
     }
   });
+  KE._sheetVis=vis;
   var theadTr=tb.closest('table').querySelector('thead tr');
   if(theadTr && !theadTr.querySelector('.shSelH')){
     var th=document.createElement('th'); th.className='shSelH'; th.textContent='☑';
@@ -9679,7 +9739,7 @@ KE._sheetFilter=function(){
   if(bb){
     var sel=Object.keys(KE._sheetSel).filter(function(k){ return KE._sheetSel[k]; });
     var ac=vis.length>0 && vis.every(function(n){ return !!KE._sheetSel[n]; });
-    bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="var c=this.checked;'+JSON.stringify(vis)+'.forEach(function(n){if(c)KE._sheetSel[n]=1;else delete KE._sheetSel[n];});KE._sheetFilter()"> Select All ('+vis.length+')</label>'
+    bb.innerHTML='<label><input type="checkbox" '+(ac?'checked':'')+' onchange="KE._sheetToggleAll(this.checked)"> Select All ('+vis.length+')</label>'
       +(sel.length?'<button type="button" class="keFsBtn org" onclick="KE._sheetCsvSel()">⬇ CSV SELECTED ('+sel.length+')</button>':'');
   }
 };
@@ -9695,7 +9755,6 @@ if(typeof _rsht==='function'){
   window.renderSheet=function(){ var r=_rsht.apply(this,arguments); ensureSheetSearch(); KE._sheetFilter(); return r; };
 }
 
-/* Supplier & Salesman Manage quick Find */
 function addSimpleSearch(listId, inputId, ph){
   var el=$(listId); if(!el||$(inputId)) return;
   var inp=document.createElement('input'); inp.id=inputId; inp.className='inp'; inp.type='search'; inp.placeholder=ph; inp.style.margin='8px 0';
