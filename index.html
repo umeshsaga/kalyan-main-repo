@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -313,12 +313,15 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <div id="settingSubmenu" style="display:none;background:#F2F4F2;border-radius:10px;padding:6px;margin:4px 0">
 <button class="dropItem" style="background:#1A8A3A;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openSheet()">📋 SHEET CONNECT</button>
 <button class="dropItem" style="background:#1565C0;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openDb()">☁️ DATABASE CONNECT</button>
+<button class="dropItem" style="background:#25D366;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();KEWA.openConfig()">💬 WHATSAPP API</button>
 <button class="dropItem" onclick="closeSettingSubmenu()">✕ Close</button>
 <div style="border-top:2px dashed #aaa;margin:6px 0"></div>
 <button class="dropItem" style="background:#2E7D32;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();backupDownload()">📥 BACKUP DOWNLOAD</button>
 <button class="dropItem" style="background:#FF7A00;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openMenuPage('backup')">📤 BACKUP RESTORE</button>
 </div>
 <button class="dropItem" onclick="closeAdminMenu();openMenuPage('modifydelete')" style="background:#FFF3E0;font-weight:900">✏️🗑️ MODIFY / DELETE</button>
+<button class="dropItem" onclick="closeAdminMenu();KE104.openApprove()" style="background:#E3F2FD;font-weight:900">✅ APPROVE (Payment / Replacement)</button>
+<button class="dropItem" onclick="closeAdminMenu();KE104.openReplaceReq()" style="background:#FCE4EC;font-weight:900">🔄 REPLACEMENT REQUEST</button>
 
 <button class="dropItem" onclick="closeAdminMenu();showTab('stock')">📦 STOCK</button>
 <button class="dropItem" onclick="closeAdminMenu();showTab('report')">📊 REPORT</button>
@@ -526,10 +529,11 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <div id="reportPage" style="display:none;padding:12px;padding-bottom:120px">
 <div style="background:#1A8A3A;color:#fff;text-align:center;padding:16px;border-radius:12px"><h2 style="font-size:22px">📊 REPORT</h2><p style="font-size:13px;margin-top:4px">Complete accounts - in one place</p></div>
 
-<div style="background:#fff;border-radius:12px;padding:12px;margin:10px 0"><p style="font-size:12px;font-weight:900;color:#666;margin:0 0 8px">📅 PERIOD CHUNEIN</p><div style="display:flex;gap:6px;background:#F2F4F2;border-radius:10px;padding:4px"><button id="rp_all" onclick="setRepPeriod('all')" style="flex:1;background:#1A8A3A;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">ALL</button><button id="rp_today" onclick="setRepPeriod('today')" style="flex:1;background:transparent;color:#555;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">TODAY</button><button id="rp_week" onclick="setRepPeriod('week')" style="flex:1;background:transparent;color:#555;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">WEEK</button><button id="rp_month" onclick="setRepPeriod('month')" style="flex:1;background:transparent;color:#555;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">MONTH</button></div><p id="repPeriodLabel" style="font-size:12px;color:#1A8A3A;font-weight:900;margin:8px 0 0">📊 Showing the report for all days</p></div>
+<div style="background:#fff;border-radius:12px;padding:12px;margin:10px 0"><p style="font-size:12px;font-weight:900;color:#666;margin:0 0 8px">📅 PERIOD CHUNEIN</p><div style="display:flex;gap:6px;background:#F2F4F2;border-radius:10px;padding:4px;flex-wrap:wrap"><button id="rp_all" onclick="setRepPeriod('all')" style="flex:1;min-width:18%;background:#1A8A3A;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">ALL</button><button id="rp_today" onclick="setRepPeriod('today')" style="flex:1;min-width:18%;background:transparent;color:#555;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">TODAY</button><button id="rp_week" onclick="setRepPeriod('week')" style="flex:1;min-width:18%;background:transparent;color:#555;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">WEEK</button><button id="rp_month" onclick="setRepPeriod('month')" style="flex:1;min-width:18%;background:transparent;color:#555;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">MONTH</button><button id="rp_custom" onclick="setRepPeriod('custom')" style="flex:1;min-width:18%;background:transparent;color:#555;border:none;border-radius:8px;padding:10px;font-weight:900;cursor:pointer">CUSTOM</button></div><div id="repCustomBox" style="display:none;margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label style="font-size:12px;font-weight:800">From</label><input id="repFromDate" type="date" onchange="onRepCustomDate()" style="width:100%;padding:10px;border:1.5px solid #ccc;border-radius:8px;box-sizing:border-box"></div><div><label style="font-size:12px;font-weight:800">To</label><input id="repToDate" type="date" onchange="onRepCustomDate()" style="width:100%;padding:10px;border:1.5px solid #ccc;border-radius:8px;box-sizing:border-box"></div></div></div><p id="repPeriodLabel" style="font-size:12px;color:#1A8A3A;font-weight:900;margin:8px 0 0">📊 Showing the report for all days</p></div>
+<div style="background:#fff;border-radius:12px;padding:12px;margin:10px 0"><p style="font-size:12px;font-weight:900;color:#666;margin:0 0 8px">💰 PAYMENT RECEIVING (per day)</p><div id="payDayReportBox" style="font-size:13px;color:#555">Period chuno — payment day-wise yahan</div></div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><div style="background:#E8F5E9;border-radius:12px;padding:12px"><span style="font-size:12px;color:#555">💰 Total Sale</span><br><b id="rAmt" style="font-size:20px;color:#1A8A3A">Rs 0</b></div><div style="background:#fff;border-radius:12px;padding:12px"><span style="font-size:12px;color:#555">🧾 Total Orders</span><br><b id="rOrders" style="font-size:20px">0</b></div><div style="background:#FFEBEE;border-radius:12px;padding:12px"><span style="font-size:12px;color:#555">💳 Udhari Baki</span><br><b id="rPending" style="font-size:20px;color:#D32F2F">Rs 0</b></div><div style="background:#fff;border-radius:12px;padding:12px"><span style="font-size:12px;color:#555">✅ Jama Hua</span><br><b id="rCollected" style="font-size:20px">Rs 0</b></div></div>
 <div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:10px"><p style="font-size:13px;font-weight:900;margin:0">📈 Sales Graph</p><p id="repGraphSub" style="font-size:12px;color:#888;margin:2px 0 6px">Day-wise sales - change the Period above to update the graph</p><canvas id="salesGraph" width="340" height="170" style="width:100%;height:170px"></canvas></div>
-<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:10px"><p style="font-size:12px;font-weight:900;color:#666;margin:0 0 8px">📊 WHICH REPORT DO YOU WANT?</p><div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px"><button class="repChip" data-rep="hub" onclick="setRepType('hub')" style="white-space:nowrap;background:#1A8A3A;color:#fff;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">🏠 All</button><button class="repChip" data-rep="sales" onclick="setRepType('sales')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">💰 Sales</button><button class="repChip" data-rep="product" onclick="setRepType('product')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">📦 Product</button><button class="repChip" data-rep="salesman" onclick="setRepType('salesman')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">🧑‍💼 Salesman</button><button class="repChip" data-rep="shop" onclick="setRepType('shop')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">🏪 Shop</button><button class="repChip" data-rep="udhari" onclick="setRepType('udhari')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">💳 Udhari</button><button class="repChip" data-rep="delivered" onclick="setRepType('delivered')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">✅ Delivered</button><button class="repChip" data-rep="stock" onclick="setRepType('stock')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">📦 Stock</button></div><select id="repTypeSel" onchange="setRepType(this.value)" style="display:none"><option value="hub">All</option><option value="sales">Sales</option><option value="product">Product</option><option value="salesman">Salesman</option><option value="shop">Shop</option><option value="udhari">Udhari</option><option value="delivered">Delivered</option><option value="stock">Stock</option></select></div>
+<div style="background:#fff;border-radius:12px;padding:12px;margin-bottom:10px"><p style="font-size:12px;font-weight:900;color:#666;margin:0 0 8px">📊 WHICH REPORT DO YOU WANT?</p><div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px"><button class="repChip" data-rep="hub" onclick="setRepType('hub')" style="white-space:nowrap;background:#1A8A3A;color:#fff;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">🏠 All</button><button class="repChip" data-rep="sales" onclick="setRepType('sales')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">💰 Sales</button><button class="repChip" data-rep="product" onclick="setRepType('product')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">📦 Product</button><button class="repChip" data-rep="salesman" onclick="setRepType('salesman')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">🧑‍💼 Salesman</button><button class="repChip" data-rep="shop" onclick="setRepType('shop')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">🏪 Shop</button><button class="repChip" data-rep="udhari" onclick="setRepType('udhari')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">💳 Udhari</button><button class="repChip" data-rep="delivered" onclick="setRepType('delivered')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">✅ Delivered</button><button class="repChip" data-rep="stock" onclick="setRepType('stock')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">📦 Stock</button><button class="repChip" data-rep="payments" onclick="setRepType('payments')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">💰 Payments</button><button class="repChip" data-rep="replacement" onclick="setRepType('replacement')" style="white-space:nowrap;background:#F2F4F2;color:#333;border:none;border-radius:20px;padding:8px 14px;font-weight:900;cursor:pointer">🔄 Replacement</button></div><select id="repTypeSel" onchange="setRepType(this.value)" style="display:none"><option value="hub">All</option><option value="sales">Sales</option><option value="product">Product</option><option value="salesman">Salesman</option><option value="shop">Shop</option><option value="udhari">Udhari</option><option value="delivered">Delivered</option><option value="stock">Stock</option></select></div>
 <div id="reportHub"></div><div id="reportBack" style="display:none"><button onclick="backToReportsHub()" style="background:#eee;border:none;border-radius:8px;padding:8px 12px;font-weight:900;cursor:pointer;margin-bottom:8px">⬅ All Reports</button></div><div id="reportDetail"></div><div id="reportBody"></div>
 <button class="sheetBtn" style="margin-top:12px" onclick="showTab('admin')">⬅ BACK TO ADMIN</button>
 </div>
@@ -1414,6 +1418,8 @@ function clearSheet(){if(!confirm('Kya sab saved orders delete karne hain? (Phon
 
 <script>
 function showTab(t){
+  try{ if(window.KEPages) KEPages.onShowTab(t); }catch(e){}
+
   try{ if(t==='admin' && boxAllowed('stats')){ var _ds=document.querySelector('#adminPage .adminStats'); if(_ds) _ds.style.display=''; } }catch(e){console.warn('[KE]',e);}
   try{var _asp=document.getElementById('addShopPage'); if(_asp) _asp.style.display='none'; var _clp=document.getElementById('customerListPage'); if(_clp) _clp.style.display='none';}catch(e){console.warn('[KE]',e);}
   closeMenus(); closeAdminMenu();
@@ -1546,7 +1552,7 @@ function buildProducts(list){
       var rate=parseFloat(p.rate)||0; var _stkMap={}; safeCall(function(){ _stkMap=getStock(); });  if(_stkMap[p.name]!=null && (parseInt(_stkMap[p.name])||0)<=0){ var _anyPos=false; try{ Object.keys(_stkMap).forEach(function(k){ if((parseInt(_stkMap[k])||0)>0) _anyPos=true; }); }catch(e){console.warn('[KE]',e);} if(_anyPos) return; } var unitLabel=p.unitLabel||'UNIT'; var mrp=parseFloat(p.mrp)||rate; var cq=parseInt(p.caseQty)||0; var weight=p.weight||''; var scheme=p.scheme||''; var casePrice=p.casePrice||'';
       var img=''; if(p.img){ img='<img class="pimg" src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async" onclick="openPhotoZoom(this)" onerror="this.style.display=\'none\'">'; }
       var caseBox = cq>0 ? '<div class="box"><label>CASE</label><input class="num case" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="caseinfo">'+cq+' '+unitLabel+' / Case</div><div class="btnrow"><button class="minus" onclick="chg(this,\'c\',-1)">-</button><button class="plus" onclick="chg(this,\'c\',1)">+</button></div></div>' : '<div class="box" style="opacity:.45"><label>CASE</label><div class="num">-</div><small>No Case</small></div>';
-      h+='<div class="card" data-cat="'+esc(p.cat)+'" data-name="'+esc(p.name.toLowerCase())+'" data-rate="'+rate+'" data-case="'+cq+'" data-unitlabel="'+unitLabel+'">'+img+'<h3>'+esc(p.name)+(weight?' <small style="color:#888;font-size:13px">('+esc(weight)+')</small>':'')+'</h3>'+'<span class="mrp">MRP Rs '+mrp+'</span> <span class="rate">Rs '+rate.toFixed(2)+'</span>'+(_stkMap[p.name]!=null?'<span style="display:inline-block;background:#E8F5E9;color:#1A8A3A;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800;margin-left:4px">Stock: '+_stkMap[p.name]+'</span>':'')+'<div class="editRow" style="display:flex;gap:6px;margin-top:6px;align-items:center"><label style="font-size:12px;font-weight:800;color:#555;white-space:nowrap">Rate ₹<input class="rateInp" type="number" step="0.01" min="0" value="'+rate+'" oninput="rateChanged(this)" onclick="this.select()" style="width:76px;padding:6px 6px;border:1.5px solid #FF7A00;border-radius:8px;font-size:14px;font-weight:800;margin-left:3px"></label><input class="schemeInp" type="text" placeholder="Scheme, jaise 10+1" value="'+esc(scheme)+'" style="flex:1;padding:6px 8px;border:1.5px solid #ccc;border-radius:8px;font-size:13px"></div>'+'<div class="boxes"><div class="box"><label>'+unitLabel+'</label><input class="num unit" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="btnrow"><button class="minus" onclick="chg(this,\'u\',-1)">-</button><button class="plus" onclick="chg(this,\'u\',1)">+</button></div></div>'+caseBox+'</div></div>';
+      h+='<div class="card" data-cat="'+esc(p.cat)+'" data-name="'+esc(p.name.toLowerCase())+'" data-rate="'+rate+'" data-case="'+cq+'" data-unitlabel="'+unitLabel+'">'+img+'<h3>'+esc(p.name)+(weight?' <small style="color:#888;font-size:13px">('+esc(weight)+')</small>':'')+'</h3>'+'<span class="mrp">MRP Rs '+mrp+'</span> <span class="rate">Rs '+rate.toFixed(2)+'</span>'+(_stkMap[p.name]!=null?(function(){var _sv=parseInt(_stkMap[p.name],10);var _low=!isNaN(_sv)&&_sv<=5;return '<span style="display:inline-block;background:'+(_low?'#FFEBEE':'#E8F5E9')+';color:'+(_low?'#C62828':'#1A8A3A')+';border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800;margin-left:4px">'+(_low?'⚠️ LOW ':'')+'Stock: '+_stkMap[p.name]+'</span>';})():'')+'<div class="editRow" style="display:flex;gap:6px;margin-top:6px;align-items:center"><label style="font-size:12px;font-weight:800;color:#555;white-space:nowrap">Rate ₹<input class="rateInp" type="number" step="0.01" min="0" value="'+rate+'" oninput="rateChanged(this)" onclick="this.select()" style="width:76px;padding:6px 6px;border:1.5px solid #FF7A00;border-radius:8px;font-size:14px;font-weight:800;margin-left:3px"></label><input class="schemeInp" type="text" placeholder="Scheme, jaise 10+1" value="'+esc(scheme)+'" style="flex:1;padding:6px 8px;border:1.5px solid #ccc;border-radius:8px;font-size:13px"></div>'+'<div class="boxes"><div class="box"><label>'+unitLabel+'</label><input class="num unit" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="btnrow"><button class="minus" onclick="chg(this,\'u\',-1)">-</button><button class="plus" onclick="chg(this,\'u\',1)">+</button></div></div>'+caseBox+'</div></div>';
     });
   });
   all.innerHTML=h; try{ var _kids=Array.prototype.slice.call(all.children); for(var _ci=0;_ci<_kids.length;_ci++){ if(_kids[_ci].classList.contains('cat')){ var _nx=_kids[_ci+1]; if(!_nx||_nx.classList.contains('cat')){ _kids[_ci].parentNode.removeChild(_kids[_ci]); } } } }catch(e){console.warn('[KE]',e);} try{ KE.expandedCats={}; if(order.length) KE.expandedCats[order[0]]=true; var _cur=''; Array.prototype.forEach.call(all.children,function(el){ if(el.classList.contains('cat')){ _cur=el.getAttribute('data-cat')||''; el.style.cursor='pointer'; var _a=el.querySelector('.catArrow'); if(!_a){ _a=document.createElement('span'); _a.className='catArrow'; _a.style.cssText='float:right;font-size:16px;font-weight:900'; el.appendChild(_a);} _a.innerText=KE.expandedCats[_cur]?'▼':'▶'; } else if(el.classList.contains('card')){ el.style.display=KE.expandedCats[_cur]?'':'none'; } }); }catch(e){console.warn('[KE]',e);} if(window.update) update(); setTimeout(function(){ safeCall(function(){ buildChips(); }); },100); try{ var _sv=((document.getElementById('search')||{}).value||''); if(!_sv.trim() && KE.activeCat && KE.activeCat!=='ALL' && window.filterCat) filterCat(KE.activeCat, null); }catch(e){console.warn('[KE]',e);}  return true;
@@ -1963,7 +1969,15 @@ function savePaymentReceive(){
   var o=null; for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===orderNo){ o=arr[i]; break; } }
   if(!o){ alert('Order not found'); KE._paySaving=false; return; }
   if(!o.payments) o.payments=[];
-  o.payments.push({amt:amt,mode:mode,receivedBy:by,receiptNo:receipt,chequeNo:chequeNo,chequeBank:chequeBank,chequeDate:chequeDate,upiTxn:upiTxn,proof:proof,dt:new Date().toLocaleString('en-IN')});
+  var payRow={amt:amt,mode:mode,receivedBy:by,receiptNo:receipt,chequeNo:chequeNo,chequeBank:chequeBank,chequeDate:chequeDate,upiTxn:upiTxn,proof:proof,dt:new Date().toLocaleString('en-IN'),status:'approved'};
+  var _needAppr=false; try{ _needAppr=!(typeof isAdmin==='function' && isAdmin()); }catch(e){ _needAppr=true; }
+  if(_needAppr && window.KE104 && KE104.queuePayment){
+    KE104.queuePayment({orderNo:orderNo, shop:o.shop||'', mobile:o.mobile||'', salesman:o.salesman||'', pay:payRow, bal:bal});
+    closePayModal(); try{ renderVasuli(); }catch(e){}
+    alert('⏳ Payment Admin approval ke liye bhej diya\nRs '+amt+' | '+mode+' | '+by);
+    KE._paySaving=false; return;
+  }
+  o.payments.push(payRow);
   try{ pushPaymentToSb({orderNo:orderNo, shop:o.shop||'', mobile:o.mobile||'', salesman:o.salesman||'', amount:amt, mode:mode, receivedBy:by, receiptNo:receipt, chequeNo:chequeNo, chequeBank:chequeBank, chequeDate:chequeDate, upiTxn:upiTxn}); }catch(e){console.warn('[KE]',e);}
   var tt=parseFloat(o.total)||0; var pd=(parseFloat(o.paidAmt)||0)+amt;
   o.paidAmt=pd; o.balance=Math.max(0,tt-pd); o.payMode=mode; o.receivedBy=by; o.receiptNo=receipt;
@@ -2200,7 +2214,13 @@ function renderStock(){
   }).join('');
 }
 
-function setRepPeriod(p){ KE._repPeriod=p; ['all','today','week','month'].forEach(function(k){ var b=document.getElementById('rp_'+k); if(b){ b.style.background=(k===p?'#1A8A3A':'transparent'); b.style.color=(k===p?'#fff':'#555'); } }); var lbl=document.getElementById('repPeriodLabel'); if(lbl) lbl.innerText = p==='today'?'📊 Showing the report for today' : p==='week'?'📊 Showing the report for the last 7 days' : p==='month'?'📊 Showing the report for this month' : '📊 Showing the report for all days'; var lbl2=document.getElementById('repPeriodLabel2'); if(lbl2) lbl2.innerText = lbl?lbl.innerText:''; ['all','today','week','month'].forEach(function(k){ var b2=document.getElementById('rp2_'+k); if(b2){ b2.style.background=(k===p?'#1A8A3A':'transparent'); b2.style.color=(k===p?'#fff':'#555'); } }); var gs=document.getElementById('repGraphSub'); if(gs) gs.innerText = 'Din wise sale - ' + (p==='today'?'Aaj':p==='week'?'Pichle 7 din':p==='month'?'Is mahina':'Sabhi din'); renderReportsHub(); }
+function setRepPeriod(p){ KE._repPeriod=p; ['all','today','week','month','custom'].forEach(function(k){ var b=document.getElementById('rp_'+k); if(b){ b.style.background=(k===p?'#1A8A3A':'transparent'); b.style.color=(k===p?'#fff':'#555'); } }); var cb=document.getElementById('repCustomBox'); if(cb) cb.style.display=(p==='custom'?'block':'none'); var lbl=document.getElementById('repPeriodLabel'); if(lbl){ if(p==='today') lbl.innerText='📊 Showing the report for today'; else if(p==='week') lbl.innerText='📊 Showing the report for the last 7 days'; else if(p==='month') lbl.innerText='📊 Showing the report for this month'; else if(p==='custom'){ var f=(KE._repFrom||''), t=(KE._repTo||''); lbl.innerText=(!f&&!t)?'📊 CUSTOM: From / To date chuno':('📊 CUSTOM: '+(f||'…')+' → '+(t||'…')); } else lbl.innerText='📊 Showing the report for all days'; }
+  var lbl2=document.getElementById('repPeriodLabel2'); if(lbl2) lbl2.innerText = lbl?lbl.innerText:'';
+  ['all','today','week','month','custom'].forEach(function(k){ var b2=document.getElementById('rp2_'+k); if(b2){ b2.style.background=(k===p?'#1A8A3A':'transparent'); b2.style.color=(k===p?'#fff':'#555'); } });
+  var gs=document.getElementById('repGraphSub'); if(gs) gs.innerText = 'Din wise sale - ' + (p==='today'?'Aaj':p==='week'?'Pichle 7 din':p==='month'?'Is mahina':p==='custom'?'Custom dates':'Sabhi din');
+  renderReportsHub(); try{ if(window.KE104&&KE104.renderPayDayReport) KE104.renderPayDayReport(); }catch(e){}
+}
+function onRepCustomDate(){ var f=document.getElementById('repFromDate'), t=document.getElementById('repToDate'); KE._repFrom=f?f.value:''; KE._repTo=t?t.value:''; KE._repPeriod='custom'; setRepPeriod('custom'); }
 function setRepType(tp){ KE._repType=tp; try{ document.querySelectorAll('.repChip').forEach(function(c){ var on=c.getAttribute('data-rep')===tp; c.style.background=on?'#1A8A3A':'#F2F4F2'; c.style.color=on?'#fff':'#333'; }); }catch(e){console.warn('[KE]',e);} renderReportsHub(); }
 function getReportOrders(){
   var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');}catch(e){arr=[];}
@@ -2209,7 +2229,13 @@ function getReportOrders(){
   return arr.filter(function(o){ var d=parseDashDate(o.dt); if(!d||isNaN(d.getTime())) return false; d.setHours(0,0,0,0);
     if(per==='today') return d.getTime()===now.getTime();
     if(per==='week'){ var diff=(now.getTime()-d.getTime())/86400000; return diff>=0&&diff<7; }
-    if(per==='month') return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth(); return true; });
+    if(per==='month') return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();
+    if(per==='custom'){
+      var iso=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+      var f=KE._repFrom||'', t=KE._repTo||'';
+      if(f && iso<f) return false; if(t && iso>t) return false; return !!(f||t);
+    }
+    return true; });
 }
 function repMoney(v){ return 'Rs '+Math.round(parseFloat(v)||0); }
 function repEsc(s){ return esc(String(s==null?'':s)); }
@@ -2328,7 +2354,7 @@ function openReport(type, key){
 }
 function backToReportsHub(){ KE._repType='hub'; var dp=document.getElementById('reportDetailPage'); if(dp) dp.style.display='none'; var rp=document.getElementById('reportPage'); if(rp) rp.style.display='block'; try{ window.scrollTo(0,0); }catch(e){console.warn('[KE]',e);} renderReportsHub(); var sel=document.getElementById('repTypeSel'); if(sel) sel.value='hub'; try{ document.querySelectorAll('.repChip').forEach(function(c){ var on=c.getAttribute('data-rep')==='hub'; c.style.background=on?'#1A8A3A':'#F2F4F2'; c.style.color=on?'#fff':'#333'; }); }catch(e){console.warn('[KE]',e);} }
 function getOrderByNo(no){ var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');}catch(e){arr=[];} for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===no) return arr[i]; } return null; }
-function hideMainPagesForDetail(){ ['orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage','addPage','removePage','cloudPage','syncPage','backupPage','__removed_setting__','newPage','modifyDeletePage','modifyProductPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); ['historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','shopInfoPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); /* FRESH SCREEN: Order page (product list + bottom bar) bhi chhupao, taaki naya page purane ke upar overlap na kare. Wapas showTab('order') se aata hai. */ try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){console.warn('[KE]',e);} }
+function hideMainPagesForDetail(){ try{ if(window.KEPages) KEPages.hideAllOverlay(true); }catch(e){}  ['orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage','addPage','removePage','cloudPage','syncPage','backupPage','__removed_setting__','newPage','modifyDeletePage','modifyProductPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); ['historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','shopInfoPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); /* FRESH SCREEN: Order page (product list + bottom bar) bhi chhupao, taaki naya page purane ke upar overlap na kare. Wapas showTab('order') se aata hai. */ try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){console.warn('[KE]',e);} }
 function openOrderDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Order not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('orderDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){console.warn('[KE]',e);} var bal=Math.max(0,(parseFloat(o.total)||0)-(parseFloat(o.paidAmt)||0)); var body=document.getElementById('orderDetailBody'); if(!body) return; body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="color:#1A8A3A;font-size:18px">Order No: '+repEsc(o.orderNo||'-')+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br><span style="font-size:12px;color:#666">'+repEsc(o.dt||'')+'</span><br><br><span style="font-size:14px">'+repEsc(o.items||'')+'</span><br><br><b>Total: '+repMoney(o.total)+' | '+o.units+' Unit</b><br><span>Payment: '+(o.paid?'FULL PAID':'CREDIT - Balance '+repMoney(bal))+'</span><br><span>Stage: '+stageLabel(o)+'</span></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">OPTIONS FOR THIS ORDER</p><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openModifyOrder(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">MODIFY ORDER</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openBill(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">BILL PRINT</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="advanceStage(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">AGLA STAGE</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="deleteOrder(this.dataset.no)" style="width:100%;background:#FFEBEE;color:#D32F2F;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">DELETE ORDER</button></div>'; }
 function openBillDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Bill not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('billDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){console.warn('[KE]',e);} var tt=parseFloat(o.total)||0, pd=parseFloat(o.paidAmt)||0; if(o.paid) pd=tt; var bal=Math.max(0,tt-pd); var hist=''; try{ (o.payments||[]).forEach(function(pp){ var _pa=(pp.amt!=null?pp.amt:(pp.amount||0)); hist+='<div style="border-bottom:1px solid #eee;padding:6px 0;font-size:13px">Rs '+repEsc(_pa)+' | '+repEsc(pp.mode||'')+' | '+repEsc(pp.receivedBy||'-')+' | Receipt: '+repEsc(pp.receiptNo||'-')+'</div>'; }); }catch(e){console.warn('[KE]',e);} var body=document.getElementById('billDetailBody'); if(!body) return; body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="color:#FF7A00;font-size:18px">Bill - Order No: '+repEsc(o.orderNo||'-')+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br><span style="font-size:12px;color:#666">'+repEsc(o.dt||'')+'</span><br><br><span style="font-size:14px">'+repEsc(o.items||'')+'</span></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px"><div style="background:#E8F5E9;border-radius:12px;padding:12px"><span style="font-size:12px">Total</span><br><b>'+repMoney(tt)+'</b></div><div style="background:#fff;border-radius:12px;padding:12px"><span style="font-size:12px">Paid</span><br><b>'+repMoney(pd)+'</b></div><div style="background:#FFEBEE;border-radius:12px;padding:12px"><span style="font-size:12px">Balance</span><br><b style="color:#D32F2F">'+repMoney(bal)+'</b></div></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">PAYMENT HISTORY</p>'+(hist||'<p style="color:#888;font-size:13px">No payment entries yet.</p>')+'</div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">OPTIONS FOR THIS BILL</p><button data-no="'+repEsc(o.orderNo||'')+'" onclick="addPartPayment(this.dataset.no)" style="width:100%;background:#FF7A00;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">ADD PART PAYMENT</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="markPaid(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:8px">MARK FULL PAID</button><button data-no="'+repEsc(o.orderNo||'')+'" onclick="openBill(this.dataset.no)" style="width:100%;background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">BILL PRINT</button></div>'; }
 function openDeliveryDetailPage(no){ var o=getOrderByNo(no); if(!o){ alert('Order not found'); return; } KE._detailOrderNo=no; hideMainPagesForDetail(); var pg=document.getElementById('deliveryDetailPage'); if(pg) pg.style.display='block'; try{window.scrollTo(0,0);}catch(e){console.warn('[KE]',e);} var body=document.getElementById('deliveryDetailBody'); if(!body) return; var loc=''; try{ loc=shopLocHtml(o); }catch(e){ loc=''; } body.innerHTML='<div style="background:#fff;border-radius:12px;padding:12px"><b style="font-size:18px">'+stageLabel(o)+'</b><br><b>'+repEsc(o.shop||'')+'</b> - '+repEsc(o.mobile||'')+'<br>Order No: '+repEsc(o.orderNo||'-')+' | Total: '+repMoney(o.total)+'<br><span style="font-size:14px">'+repEsc(o.items||'')+'</span>'+loc+(o.driver?'<br>Driver: '+repEsc(o.driver)+' | Helper: '+repEsc(o.helper||'-'):'')+'</div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><p style="font-weight:900;margin:0 0 8px">DELIVERY STAGES</p><p style="font-size:13px;margin:0">Order - Godown - Packing - Out for Delivery - Delivered</p><p style="font-size:13px;margin:8px 0 0">Abhi: <b>'+stageLabel(o)+'</b></p></div><div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px"><button data-no="'+repEsc(o.orderNo||'')+'" onclick="advanceStage(this.dataset.no); openDeliveryDetailPage(this.dataset.no)" style="width:100%;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900;cursor:pointer">AGLA STAGE</button></div>'; }
@@ -9772,5 +9798,312 @@ var _rsm=window.renderSalesmen;
 if(typeof _rsm==='function'){ window.renderSalesmen=function(){ var r=_rsm.apply(this,arguments); addSimpleSearch('smList','smFindInp','🔍 Salesman naam ya ID dhundo...'); return r; }; }
 })();
 </script>
+
+<script>
+/* ===== VER110 FULL PACK: KE104 Approve + Notify | KEWA WhatsApp API + Templates | KEPages ===== */
+(function(){
+  function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+  function S(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  function $(i){ return document.getElementById(i); }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+  function rs(n){ return '₹'+Math.round(n||0).toLocaleString('en-IN'); }
+  function dig(m){ return String(m||'').replace(/\D/g,''); }
+  function to91(m){ var d=dig(m); if(d.length===10) return '91'+d; if(d.length===12&&d.indexOf('91')===0) return d; return d; }
+  function todayISO(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+
+  /* ---------- KEPages: single active page ---------- */
+  var MAIN_LAST='order', stack=[];
+  var PAGE_IDS=['orderDetailPage','billDetailPage','deliveryDetailPage','reportDetailPage','addPage','removePage','cloudPage','syncPage','backupPage','newPage','modifyDeletePage','modifyProductPage','historyPage','vasuliPage','deliveryPage','reportPage','stockPage','adminPage','shopInfoPage','customerListPage','addShopPage','changePwPage','salesmanSyncPage','salesmanTravelPage','travelReportPage','cloudUsersPage','shopNamePage','ke104ApprovePage','ke104ReplacePage','kewaPage','kewaTplPage'];
+  function hideEl(el){ if(!el) return; el.style.display='none'; try{ el.classList.remove('show'); el.classList.remove('open'); }catch(e){} }
+  function showEl(el,d){ if(!el) return; el.style.display=d||'block'; try{ el.classList.add('show'); }catch(e){} }
+  function hideOrderShell(){ try{ document.querySelectorAll('.wrap, #orderBottom').forEach(function(el){ el.style.display='none'; }); }catch(e){} }
+  function allIds(){ var ids=PAGE_IDS.slice(); try{ document.querySelectorAll('[id$="Page"]').forEach(function(el){ if(el.id&&ids.indexOf(el.id)<0) ids.push(el.id); }); }catch(e){} return ids; }
+  window.KEPages={
+    hideAllOverlay:function(){ allIds().forEach(function(id){ if(id==='gate'&&document.body.classList.contains('gateLocked')) return; if(id==='payModal') return; hideEl($(id)); }); hideOrderShell(); stack=[]; },
+    open:function(id,opts){ opts=opts||{}; var el=$(id); if(!el) return; allIds().forEach(function(o){ if(o===id) return; if(o==='gate'&&document.body.classList.contains('gateLocked')) return; if(o==='payModal') return; hideEl($(o)); }); hideOrderShell(); showEl(el,opts.display||'block'); stack=stack.filter(function(x){return x!==id;}); stack.push(id); try{ window.scrollTo(0,0);}catch(e){} },
+    close:function(id){ if(id){ hideEl($(id)); stack=stack.filter(function(x){return x!==id;}); } else { id=stack[stack.length-1]; if(id){ hideEl($(id)); stack.pop(); } } var next=stack[stack.length-1]; if(next&&$(next)){ showEl($(next)); return next; } var main=MAIN_LAST||'order'; if(typeof showTab==='function') showTab(main); return main; },
+    closeAllTo:function(main){ stack.slice().forEach(function(id){ hideEl($(id)); }); stack=[]; main=main||MAIN_LAST||'order'; if(typeof showTab==='function') showTab(main); return main; },
+    onShowTab:function(t){ MAIN_LAST=t||'order'; allIds().forEach(function(id){ if(id==='gate'&&document.body.classList.contains('gateLocked')) return; if(id==='payModal') return; var map={admin:'adminPage',history:'historyPage',vasuli:'vasuliPage',stock:'stockPage',report:'reportPage',delivery:'deliveryPage'}; if(map[t]&&map[t]===id) return; if(['adminPage','historyPage','vasuliPage','stockPage','reportPage','deliveryPage'].indexOf(id)>=0) return; hideEl($(id)); }); stack=[]; },
+    active:function(){ return stack[stack.length-1]||MAIN_LAST||'order'; }
+  };
+  try{ window.addEventListener('popstate',function(){ if(stack.length){ KEPages.close(); history.pushState({ke:1},''); } }); history.pushState({ke:1},''); }catch(e){}
+
+  /* ---------- Notify helpers ---------- */
+  function browserNotify(title,body){
+    try{ if(typeof Notification==='undefined') return;
+      if(Notification.permission==='granted') new Notification(title,{body:body,icon:'icons/icon-192.png',tag:'ke-approve'});
+      else if(Notification.permission!=='denied') Notification.requestPermission();
+    }catch(e){}
+  }
+  function toast(msg,ok){
+    try{ var d=document.createElement('div');
+      d.style.cssText='position:fixed;left:12px;right:12px;bottom:78px;z-index:99999;background:'+(ok?'#1B7A34':'#1565C0')+';color:#fff;padding:12px 14px;border-radius:12px;font-weight:800;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+      d.textContent=msg; document.body.appendChild(d); setTimeout(function(){ try{d.remove();}catch(e){} },4500);
+    }catch(e){}
+  }
+
+  /* ---------- KEWA WhatsApp ---------- */
+  var CFG_KEY='kalyan_wa_api_v1';
+  function waCfg(){ return J(CFG_KEY,{enabled:false,mode:'link',token:'',phoneNumberId:'',apiVersion:'v21.0',adminMobile:'9329888634',useProxy:true}); }
+  window.KEWA={
+    getConfig:waCfg,
+    saveConfig:function(c){ S(CFG_KEY,c); },
+    TEMPLATES:[
+      {name:'order_confirm',language:'en',category:'UTILITY',title:'Order Confirm',body:'Namaste {{1}}!\n\nAapka order *{{2}}* receive ho gaya.\nAmount: Rs {{3}}\nItems: {{4}}\n\nKalyan Enterprises, Korba\n9329888634',vars:['customer_name','order_no','amount','items_summary']},
+      {name:'order_confirm_hi',language:'hi',category:'UTILITY',title:'Order Confirm (Hindi)',body:'नमस्ते {{1}}!\n\nआपका ऑर्डर *{{2}}* प्राप्त हो गया है।\nराशि: ₹{{3}}\nसामान: {{4}}\n\nकल्याण एंटरप्राइजेज, कोरबा\n9329888634',vars:['customer_name','order_no','amount','items_summary']},
+      {name:'payment_received',language:'en',category:'UTILITY',title:'Payment Received',body:'Payment received.\n\nShop: {{1}}\nOrder: {{2}}\nAmount: Rs {{3}}\nMode: {{4}}\nReceipt: {{5}}\n\nDhanyavaad!\nKalyan Enterprises',vars:['shop_name','order_no','amount','mode','receipt_no']},
+      {name:'payment_reminder',language:'en',category:'UTILITY',title:'Payment Reminder',body:'Namaste {{1}},\n\nOrder *{{2}}* ka pending balance Rs {{3}} hai.\nKripya jald payment clear karein.\n\nKalyan Enterprises\n9329888634',vars:['customer_name','order_no','balance']},
+      {name:'bill_ready',language:'en',category:'UTILITY',title:'Bill Ready',body:'Bill ready.\n\nShop: {{1}}\nOrder / Bill: {{2}}\nTotal: Rs {{3}}\n\nKalyan Enterprises, Korba\n9329888634',vars:['shop_name','order_no','total']},
+      {name:'delivery_update',language:'en',category:'UTILITY',title:'Delivery Update',body:'Delivery update for order *{{1}}*.\n\nShop: {{2}}\nStatus: {{3}}\n\nKalyan Enterprises\n9329888634',vars:['order_no','shop_name','status']},
+      {name:'admin_approval',language:'en',category:'UTILITY',title:'Admin Approval Needed',body:'Approval needed.\n\nType: {{1}}\nShop: {{2}}\nRef: {{3}}\nAmount / Qty: {{4}}\nBy: {{5}}\n\nOpen Kalyan app → Menu → APPROVE',vars:['type','shop_name','ref','amount_or_qty','by_name']},
+      {name:'replacement_update',language:'en',category:'UTILITY',title:'Replacement Update',body:'Replacement update.\n\nOrder: {{1}}\nProduct: {{2}}\nQty: {{3}}\nStatus: {{4}}\n\nKalyan Enterprises\n9329888634',vars:['order_no','product','qty','status']}
+    ],
+    getTemplate:function(n){ for(var i=0;i<KEWA.TEMPLATES.length;i++) if(KEWA.TEMPLATES[i].name===n) return KEWA.TEMPLATES[i]; return null; },
+    sendApi:function(toMobile,text){
+      var c=waCfg(), to=to91(toMobile), bodyText=String(text||'').slice(0,4096);
+      if(!to||to.length<11) return Promise.resolve({ok:false,error:'Invalid mobile'});
+      if(!c.phoneNumberId||!c.token) return Promise.resolve({ok:false,error:'API not configured'});
+      var gs=''; try{ gs=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){}
+      if(c.useProxy!==false && gs){
+        return fetch(gs,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'wa_send',phoneNumberId:c.phoneNumberId,token:c.token,apiVersion:c.apiVersion||'v21.0',to:to,text:bodyText})})
+          .then(function(){ return {ok:true,via:'proxy'}; }).catch(function(e){ return {ok:false,error:String(e&&e.message||e)}; });
+      }
+      var ver=(c.apiVersion||'v21.0').replace(/^\//,''), url='https://graph.facebook.com/'+ver+'/'+encodeURIComponent(c.phoneNumberId)+'/messages';
+      return fetch(url,{method:'POST',headers:{'Authorization':'Bearer '+c.token,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',recipient_type:'individual',to:to,type:'text',text:{preview_url:false,body:bodyText}})})
+        .then(function(r){ return r.json().then(function(j){ if(r.ok&&j&&j.messages) return {ok:true,via:'direct'}; return {ok:false,error:(j&&j.error&&j.error.message)||('HTTP '+r.status)}; }).catch(function(){ return {ok:false,error:'HTTP '+r.status}; }); })
+        .catch(function(e){ return {ok:false,error:String(e&&e.message||e)}; });
+    },
+    send:function(toMobile,text,opts){
+      opts=opts||{}; var c=waCfg(); var useApi=c.enabled&&c.mode==='api'&&c.phoneNumberId&&c.token&&!opts.preferLink;
+      if(useApi) return KEWA.sendApi(toMobile,text).then(function(res){ if(res.ok) return res; if(opts.openLink!==false){ window.open('https://wa.me/'+to91(toMobile)+'?text='+encodeURIComponent(text),'_blank'); return {ok:true,via:'link-fallback',error:res.error}; } return res; });
+      window.open('https://wa.me/'+to91(toMobile)+'?text='+encodeURIComponent(text),'_blank'); return Promise.resolve({ok:true,via:'link'});
+    },
+    notifyAdmin:function(text){ var c=waCfg(); var m=c.adminMobile||'9329888634'; return KEWA.send(m,text,{openLink:c.mode!=='api'}); },
+    sendTemplate:function(toMobile,templateName,params,lang){
+      var t=KEWA.getTemplate(templateName); if(!t) return Promise.resolve({ok:false,error:'Unknown template'});
+      var c=waCfg();
+      if(!c||!c.enabled||c.mode!=='api'||!c.phoneNumberId||!c.token){
+        var text=t.body; (params||[]).forEach(function(v,i){ text=text.replace(new RegExp('\\{\\{'+(i+1)+'\\}\\}','g'),String(v)); });
+        return KEWA.send(toMobile,text);
+      }
+      var bodyParams=(params||[]).map(function(v){ return {type:'text',text:String(v==null?'':v).slice(0,1024)}; });
+      var payload={messaging_product:'whatsapp',to:to91(toMobile),type:'template',template:{name:t.name,language:{code:lang||t.language||'en'},components:bodyParams.length?[{type:'body',parameters:bodyParams}]:[]}};
+      var gs=''; try{ gs=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){}
+      if(c.useProxy!==false&&gs){
+        return fetch(gs,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'wa_send_template',phoneNumberId:c.phoneNumberId,token:c.token,apiVersion:c.apiVersion||'v21.0',payload:payload})})
+          .then(function(){ return {ok:true,via:'proxy-template'}; }).catch(function(e){ return {ok:false,error:String(e&&e.message||e)}; });
+      }
+      var ver=(c.apiVersion||'v21.0').replace(/^\//,''), url='https://graph.facebook.com/'+ver+'/'+encodeURIComponent(c.phoneNumberId)+'/messages';
+      return fetch(url,{method:'POST',headers:{'Authorization':'Bearer '+c.token,'Content-Type':'application/json'},body:JSON.stringify(payload)})
+        .then(function(r){ return r.json().then(function(j){ if(r.ok&&j&&j.messages) return {ok:true,via:'direct-template'}; return {ok:false,error:(j&&j.error&&j.error.message)||('HTTP '+r.status)}; }).catch(function(){ return {ok:false,error:'HTTP '+r.status}; }); })
+        .catch(function(e){ return {ok:false,error:String(e&&e.message||e)}; });
+    },
+    tplAdminApproval:function(type,shop,ref,amt,by){ var c=waCfg(); return KEWA.sendTemplate(c.adminMobile||'9329888634','admin_approval',[type||'',shop||'',ref||'',amt||'',by||'']); },
+    openConfig:function(){
+      try{ if(typeof hideMainPagesForDetail==='function') hideMainPagesForDetail(); }catch(e){}
+      var p=$('kewaPage'); if(!p){ p=document.createElement('div'); p.id='kewaPage'; p.style.cssText='display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh'; document.body.appendChild(p); }
+      var c=waCfg();
+      p.style.display='block';
+      p.innerHTML='<div style="background:#25D366;color:#fff;border-radius:12px;padding:16px;text-align:center"><h2 style="margin:0;font-size:22px">💬 WHATSAPP API</h2><p style="font-size:13px;margin:6px 0 0">Cloud API + Templates</p></div>'
+        +'<div style="background:#fff;border-radius:12px;padding:14px;margin-top:12px">'
+        +'<label style="font-size:14px;font-weight:800;display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="waEn" '+(c.enabled?'checked':'')+'> Cloud API ENABLE</label>'
+        +'<label style="font-size:13px;font-weight:800">Mode</label><select id="waMode" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin:4px 0 12px"><option value="link"'+(c.mode!=='api'?' selected':'')+'>wa.me link</option><option value="api"'+(c.mode==='api'?' selected':'')+'>Cloud API</option></select>'
+        +'<label style="font-size:13px;font-weight:800">Phone Number ID</label><input id="waPnId" value="'+esc(c.phoneNumberId||'')+'" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin:4px 0 12px;box-sizing:border-box">'
+        +'<label style="font-size:13px;font-weight:800">Access Token</label><input id="waTok" type="password" value="'+esc(c.token||'')+'" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin:4px 0 12px;box-sizing:border-box">'
+        +'<label style="font-size:13px;font-weight:800">API Version</label><input id="waVer" value="'+esc(c.apiVersion||'v21.0')+'" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin:4px 0 12px;box-sizing:border-box">'
+        +'<label style="font-size:13px;font-weight:800">Admin mobile</label><input id="waAdmin" value="'+esc(c.adminMobile||'')+'" maxlength="10" inputmode="numeric" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin:4px 0 12px;box-sizing:border-box">'
+        +'<label style="font-size:14px;font-weight:800;display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="waProxy" '+(c.useProxy!==false?'checked':'')+'> Apps Script proxy</label>'
+        +'<button onclick="KEWA.saveFromForm()" style="width:100%;background:#25D366;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900">💾 SAVE</button>'
+        +'<button onclick="KEWA.testSend()" style="width:100%;margin-top:8px;background:#1565C0;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900">📤 TEST</button>'
+        +'<button onclick="KEWA.openTemplates()" style="width:100%;margin-top:8px;background:#075E54;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900">📋 TEMPLATES</button>'
+        +'<button onclick="KEWA.closeConfig()" style="width:100%;margin-top:8px;background:#eee;border:none;border-radius:10px;padding:14px;font-weight:900">⬅ BACK</button>'
+        +'<p id="waStatus" style="font-size:13px;font-weight:700;margin-top:10px"></p></div>';
+      try{ KEPages.open('kewaPage'); }catch(e){}
+    },
+    closeConfig:function(){ try{ KEPages.close('kewaPage'); }catch(e){ var p=$('kewaPage'); if(p) p.style.display='none'; } try{ showTab('admin'); }catch(e){} },
+    saveFromForm:function(){
+      var c={enabled:!!($('waEn')&&$('waEn').checked),mode:($('waMode')&&$('waMode').value)||'link',phoneNumberId:(($('waPnId')&&$('waPnId').value)||'').trim(),token:(($('waTok')&&$('waTok').value)||'').trim(),apiVersion:(($('waVer')&&$('waVer').value)||'v21.0').trim()||'v21.0',adminMobile:dig(($('waAdmin')&&$('waAdmin').value)||'').slice(-10),useProxy:!!($('waProxy')&&$('waProxy').checked)};
+      if(c.enabled&&c.mode==='api'&&(!c.phoneNumberId||!c.token)){ alert('Phone Number ID + Token chahiye'); return; }
+      KEWA.saveConfig(c); try{ localStorage.setItem('kalyan_admin_wa_v1',c.adminMobile||''); }catch(e){}
+      var st=$('waStatus'); if(st){ st.style.color='#1A8A3A'; st.textContent='✅ Saved'; }
+    },
+    testSend:function(){
+      KEWA.saveFromForm(); var st=$('waStatus'); if(st){ st.style.color='#1565C0'; st.textContent='⏳ Sending...'; }
+      KEWA.notifyAdmin('✅ Kalyan WA test\n'+new Date().toLocaleString('en-IN')).then(function(res){
+        if(st){ st.style.color=res.ok?'#1A8A3A':'#D32F2F'; st.textContent=res.ok?('✅ via '+(res.via||'?')):('❌ '+(res.error||'fail')); }
+      });
+    },
+    openTemplates:function(){
+      var p=$('kewaTplPage'); if(!p){ p=document.createElement('div'); p.id='kewaTplPage'; p.style.cssText='display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh'; document.body.appendChild(p); }
+      var html='<div style="background:#075E54;color:#fff;border-radius:12px;padding:16px;text-align:center"><h2 style="margin:0;font-size:22px">📋 WA TEMPLATES</h2><p style="font-size:13px;margin:6px 0 0">Meta me name exact same + UTILITY</p></div>';
+      KEWA.TEMPLATES.forEach(function(t){
+        html+='<div style="background:#fff;border-radius:12px;padding:14px;margin-top:10px"><b style="color:#075E54">'+esc(t.title)+'</b><br><code style="font-size:12px">'+esc(t.name)+'</code> · '+esc(t.language)+' · '+esc(t.category)
+          +'<button data-n="'+esc(t.name)+'" onclick="KEWA.copyTemplate(this.dataset.n)" style="float:right;background:#25D366;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:900">COPY</button>'
+          +'<pre style="white-space:pre-wrap;font-size:13px;background:#F7F7F7;border-radius:8px;padding:10px;margin:10px 0 0;clear:both">'+esc(t.body)+'</pre></div>';
+      });
+      html+='<button onclick="KEWA.closeTemplates()" style="width:100%;margin-top:14px;background:#eee;border:none;border-radius:10px;padding:14px;font-weight:900">⬅ BACK</button>';
+      p.innerHTML=html; p.style.display='block'; try{ KEPages.open('kewaTplPage'); }catch(e){}
+    },
+    closeTemplates:function(){ try{ KEPages.close('kewaTplPage'); }catch(e){} try{ KEWA.openConfig(); }catch(e){} },
+    copyTemplate:function(name){ var t=KEWA.getTemplate(name); if(!t) return; try{ if(navigator.clipboard) navigator.clipboard.writeText(t.body).then(function(){ alert('✅ Copied: '+t.name); }); else prompt('Copy',t.body); }catch(e){ prompt('Copy',t.body); } }
+  };
+
+  /* ---------- KE104 Approve ---------- */
+  var PK='kalyan_pay_pending_v1', RK='kalyan_repl_v1';
+  window.KE104={};
+  KE104.pendingCounts=function(){
+    var pays=J(PK,[]).filter(function(x){ return x.status==='pending'; }).length;
+    var reps=J(RK,[]).filter(function(x){ return x.status==='pending'; }).length;
+    return {pay:pays,repl:reps,total:pays+reps};
+  };
+  KE104.refreshBadge=function(){
+    var c=KE104.pendingCounts();
+    document.querySelectorAll('button.dropItem').forEach(function(b){
+      if((b.textContent||'').indexOf('APPROVE')>=0){
+        var base='✅ APPROVE (Payment / Replacement)';
+        b.innerHTML=c.total?(base+' <span style="background:#D32F2F;color:#fff;border-radius:20px;padding:2px 8px;font-size:12px">'+c.total+'</span>'):base;
+      }
+    });
+    var fab=$('ke104BadgeFab');
+    if(c.total>0){
+      if(!fab){ fab=document.createElement('button'); fab.id='ke104BadgeFab';
+        fab.style.cssText='position:fixed;right:12px;bottom:72px;z-index:8000;background:#D32F2F;color:#fff;border:none;border-radius:999px;padding:12px 16px;font-weight:900;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer';
+        fab.onclick=function(){ try{ closeAdminMenu(); }catch(e){} KE104.openApprove(); };
+        document.body.appendChild(fab);
+      }
+      fab.style.display='block'; fab.textContent='⏳ '+c.total+' Approve';
+    } else if(fab) fab.style.display='none';
+  };
+  KE104.queuePayment=function(row){
+    var q=J(PK,[]); row.id=Date.now(); row.queuedAt=new Date().toLocaleString('en-IN'); row.status='pending';
+    q.unshift(row); S(PK,q.slice(0,300));
+    var amt=(row.pay&&row.pay.amt)||0;
+    browserNotify('Kalyan: Payment approval',(row.shop||'')+' · ₹'+Math.round(amt));
+    toast('⏳ Payment approval ke liye bhej diya',false);
+    try{ KEWA.tplAdminApproval('PAYMENT',row.shop||'',row.orderNo||'','Rs '+Math.round(amt),(row.pay&&row.pay.receivedBy)||''); }catch(e){}
+    try{ KEWA.notifyAdmin('⏳ PAYMENT APPROVAL\nShop: '+(row.shop||'')+'\nOrder: '+(row.orderNo||'')+'\nAmount: ₹'+Math.round(amt)); }catch(e){}
+    KE104.refreshBadge();
+  };
+  function applyPay(row){
+    var arr=J('kalyan_orders_v1',[]), o=null;
+    for(var i=0;i<arr.length;i++) if(arr[i].orderNo===row.orderNo){ o=arr[i]; break; }
+    if(!o) return {ok:false,msg:'Order not found'};
+    var tt=parseFloat(o.total)||0, pd=parseFloat(o.paidAmt)||0; if(o.paid) pd=tt;
+    var bal=Math.max(0,tt-pd), amt=parseFloat(row.pay&&row.pay.amt)||0;
+    if(amt<=0) return {ok:false,msg:'Invalid amount'};
+    if(amt>bal+0.01) return {ok:false,msg:'Balance Rs '+bal};
+    if(!o.payments) o.payments=[];
+    o.payments.push(Object.assign({},row.pay||{},{status:'approved',approvedAt:new Date().toLocaleString('en-IN')}));
+    o.paidAmt=pd+amt; o.balance=Math.max(0,tt-o.paidAmt); o.paid=(o.balance<=0);
+    S('kalyan_orders_v1',arr);
+    try{ if(typeof pushPaymentToSb==='function') pushPaymentToSb({orderNo:row.orderNo,shop:o.shop||'',mobile:o.mobile||'',amount:amt,mode:(row.pay&&row.pay.mode)||'',receivedBy:(row.pay&&row.pay.receivedBy)||'',receiptNo:(row.pay&&row.pay.receiptNo)||''}); }catch(e){}
+    return {ok:true,balance:o.balance,paid:o.paid};
+  }
+  KE104.approvePay=function(id){
+    var q=J(PK,[]), row=null, idx=-1;
+    for(var i=0;i<q.length;i++) if(String(q[i].id)===String(id)){ row=q[i]; idx=i; break; }
+    if(!row){ alert('Not found'); return; }
+    var r=applyPay(row); if(!r.ok){ alert(r.msg); return; }
+    q.splice(idx,1); S(PK,q);
+    toast('✅ Payment approved: '+rs(row.pay&&row.pay.amt),true);
+    browserNotify('Payment approved',(row.shop||'')+' · '+rs(row.pay&&row.pay.amt));
+    KE104.renderApprove(); KE104.refreshBadge();
+    try{ renderVasuli(); renderHistory(); }catch(e){}
+  };
+  KE104.rejectPay=function(id){ if(!confirm('Reject payment?')) return; S(PK,J(PK,[]).filter(function(x){ return String(x.id)!==String(id); })); KE104.renderApprove(); KE104.refreshBadge(); };
+  KE104.submitReplace=function(){
+    var orderNo=((($('rpOrd')||{}).value)||'').trim(), product=((($('rpProd')||{}).value)||'').trim();
+    var qty=parseFloat((($('rpQty')||{}).value)||'0')||0, reason=((($('rpReason')||{}).value)||'').trim(), by=((($('rpBy')||{}).value)||'').trim();
+    if(!orderNo||!product||qty<=0){ alert('Order, Product, Qty bharo'); return; }
+    var arr=J('kalyan_orders_v1',[]), o=null; for(var i=0;i<arr.length;i++) if(arr[i].orderNo===orderNo){ o=arr[i]; break; }
+    var list=J(RK,[]); list.unshift({id:Date.now(),orderNo:orderNo,shop:o?o.shop:'',mobile:o?o.mobile:'',product:product,qty:qty,reason:reason,by:by,status:'pending',dt:new Date().toLocaleString('en-IN'),date:todayISO()});
+    S(RK,list.slice(0,300));
+    browserNotify('Replacement approval',product+' x '+qty); toast('⏳ Replacement approval queue',false);
+    try{ KEWA.tplAdminApproval('REPLACEMENT',o?o.shop:'',orderNo,product+' x '+qty,by); }catch(e){}
+    KE104.refreshBadge(); KE104.openApprove();
+  };
+  KE104.approveRepl=function(id){
+    var list=J(RK,[]), row=null; for(var i=0;i<list.length;i++) if(String(list[i].id)===String(id)){ row=list[i]; break; }
+    if(!row||row.status!=='pending') return;
+    if(!confirm('Approve replacement + stock?')) return;
+    row.status='approved'; row.approvedAt=new Date().toLocaleString('en-IN');
+    try{ var st=J('kalyan_stock_v1',{}); var key=row.product; if(st[key]==null) Object.keys(st).forEach(function(k){ if(window.sameName&&window.sameName(k,row.product)) key=k; }); st[key]=(parseInt(st[key],10)||0)+parseInt(row.qty,10); S('kalyan_stock_v1',st); if(typeof renderStock==='function') renderStock(); }catch(e){}
+    S(RK,list); toast('✅ Replacement + stock',true); KE104.renderApprove(); KE104.refreshBadge();
+  };
+  KE104.rejectRepl=function(id){ if(!confirm('Reject?')) return; var list=J(RK,[]); list.forEach(function(x){ if(String(x.id)===String(id)) x.status='rejected'; }); S(RK,list); KE104.renderApprove(); KE104.refreshBadge(); };
+  KE104.renderApprove=function(){
+    var box=$('ke104ApproveBody'); if(!box) return;
+    var pays=J(PK,[]).filter(function(x){ return x.status==='pending'; });
+    var reps=J(RK,[]).filter(function(x){ return x.status==='pending'; });
+    var h='<div style="background:#E3F2FD;border-radius:12px;padding:12px;margin-bottom:10px"><b>💰 Pending Payments: '+pays.length+'</b></div>';
+    if(!pays.length) h+='<p style="color:#888">Koi pending payment nahi</p>';
+    pays.forEach(function(p){ var pay=p.pay||{}; h+='<div style="background:#fff;border:2px solid #1565C0;border-radius:12px;padding:12px;margin-bottom:8px"><b>'+esc(p.shop||'')+'</b><br><span style="font-size:13px">Order '+esc(p.orderNo)+' | '+rs(pay.amt)+' | '+esc(pay.mode||'')+' | '+esc(pay.receivedBy||'')+'</span><div style="display:flex;gap:8px;margin-top:10px"><button onclick="KE104.approvePay(\''+p.id+'\')" style="flex:1;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900">✅ APPROVE</button><button onclick="KE104.rejectPay(\''+p.id+'\')" style="flex:1;background:#FFEBEE;color:#D32F2F;border:none;border-radius:10px;padding:12px;font-weight:900">✖ REJECT</button></div></div>'; });
+    h+='<div style="background:#FCE4EC;border-radius:12px;padding:12px;margin:16px 0 10px"><b>🔄 Pending Replacements: '+reps.length+'</b></div>';
+    if(!reps.length) h+='<p style="color:#888">Koi pending replacement nahi</p>';
+    reps.forEach(function(r){ h+='<div style="background:#fff;border:2px solid #C2185B;border-radius:12px;padding:12px;margin-bottom:8px"><b>'+esc(r.product)+'</b> × '+r.qty+'<br><span style="font-size:13px">Order '+esc(r.orderNo)+' | '+esc(r.reason||'')+'</span><div style="display:flex;gap:8px;margin-top:10px"><button onclick="KE104.approveRepl(\''+r.id+'\')" style="flex:1;background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:900">✅ APPROVE + STOCK</button><button onclick="KE104.rejectRepl(\''+r.id+'\')" style="flex:1;background:#FFEBEE;color:#D32F2F;border:none;border-radius:10px;padding:12px;font-weight:900">✖ REJECT</button></div></div>'; });
+    box.innerHTML=h;
+  };
+  KE104.openApprove=function(){ try{ if(typeof hideMainPagesForDetail==='function') hideMainPagesForDetail(); }catch(e){}
+    var p=$('ke104ApprovePage'); if(!p){ p=document.createElement('div'); p.id='ke104ApprovePage'; p.style.cssText='display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh';
+      p.innerHTML='<div style="background:#1565C0;color:#fff;border-radius:12px;padding:16px;text-align:center"><h2 style="margin:0;font-size:22px">✅ APPROVE</h2><p style="font-size:13px;margin:4px 0 0">Payment + Replacement</p></div><div id="ke104ApproveBody" style="margin-top:12px"></div><button onclick="KE104.closeApprove()" style="width:100%;margin-top:12px;background:#eee;border:none;border-radius:10px;padding:14px;font-weight:900">⬅ BACK</button>';
+      document.body.appendChild(p); }
+    p.style.display='block'; KE104.renderApprove(); try{ KEPages.open('ke104ApprovePage'); }catch(e){} };
+  KE104.closeApprove=function(){ try{ KEPages.close('ke104ApprovePage'); }catch(e){ var p=$('ke104ApprovePage'); if(p) p.style.display='none'; } try{ showTab('admin'); }catch(e){} };
+  KE104.openReplaceReq=function(){ try{ if(typeof hideMainPagesForDetail==='function') hideMainPagesForDetail(); }catch(e){}
+    var p=$('ke104ReplacePage'); if(!p){ p=document.createElement('div'); p.id='ke104ReplacePage'; p.style.cssText='display:none;padding:12px;padding-bottom:140px;background:#F2F4F2;min-height:100vh';
+      p.innerHTML='<div style="background:#C2185B;color:#fff;border-radius:12px;padding:16px;text-align:center"><h2 style="margin:0;font-size:22px">🔄 REPLACEMENT</h2></div><div style="background:#fff;border-radius:12px;padding:14px;margin-top:12px"><input id="rpOrd" placeholder="Order No *" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin-bottom:8px;box-sizing:border-box"><input id="rpProd" placeholder="Product *" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin-bottom:8px;box-sizing:border-box"><input id="rpQty" type="number" placeholder="Qty *" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin-bottom:8px;box-sizing:border-box"><input id="rpReason" placeholder="Reason" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin-bottom:8px;box-sizing:border-box"><input id="rpBy" placeholder="By" style="width:100%;padding:12px;border:1.5px solid #ccc;border-radius:10px;margin-bottom:8px;box-sizing:border-box"><button onclick="KE104.submitReplace()" style="width:100%;background:#C2185B;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900">⏳ SUBMIT</button><button onclick="KE104.closeReplace()" style="width:100%;margin-top:8px;background:#eee;border:none;border-radius:10px;padding:14px;font-weight:900">⬅ BACK</button></div>';
+      document.body.appendChild(p); }
+    p.style.display='block'; try{ KEPages.open('ke104ReplacePage'); }catch(e){} };
+  KE104.closeReplace=function(){ try{ KEPages.close('ke104ReplacePage'); }catch(e){} try{ showTab('admin'); }catch(e){} };
+
+  function payDateISO(p){ var d=String((p&&p.dt)||''); var m=d.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if(m){ var y=m[3].length===2?('20'+m[3]):m[3]; return y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2); } m=d.match(/(\d{4})-(\d{2})-(\d{2})/); return m?m[1]+'-'+m[2]+'-'+m[3]:''; }
+  function inPeriodISO(iso){ if(!iso) return false; var per=(window.KE&&KE._repPeriod)||'all'; if(per==='all') return true; var now=new Date(); now.setHours(0,0,0,0); var p=new Date(iso+'T00:00:00'); if(isNaN(p.getTime())) return false;
+    if(per==='today') return p.getTime()===now.getTime(); if(per==='week'){ var diff=(now-p)/86400000; return diff>=0&&diff<7; } if(per==='month') return p.getFullYear()===now.getFullYear()&&p.getMonth()===now.getMonth();
+    if(per==='custom'){ var f=KE._repFrom||'', t=KE._repTo||''; if(f&&iso<f) return false; if(t&&iso>t) return false; return !!(f||t); } return true; }
+  KE104.renderPayDayReport=function(){
+    var box=$('payDayReportBox'); if(!box) return;
+    var arr=J('kalyan_orders_v1',[]), byDay={}, total=0, n=0;
+    arr.forEach(function(o){ (o.payments||[]).forEach(function(p){ if(p.status==='pending') return; var iso=payDateISO(p); if(!inPeriodISO(iso)) return; var amt=parseFloat(p.amt)||0; total+=amt; n++; byDay[iso]=byDay[iso]||{amt:0,n:0}; byDay[iso].amt+=amt; byDay[iso].n++; }); });
+    var days=Object.keys(byDay).sort().reverse();
+    if(!days.length){ box.innerHTML='<span style="color:#888">Is period me payment nahi</span>'; return; }
+    box.innerHTML='<div style="margin-bottom:8px"><b style="color:#1A8A3A">Total: '+rs(total)+'</b> ('+n+')</div>'+days.map(function(d){ return '<div style="display:flex;justify-content:space-between;border-top:1px solid #eee;padding:8px 0"><b>'+esc(d)+'</b><span>'+byDay[d].n+'</span><b style="color:#1A8A3A">'+rs(byDay[d].amt)+'</b></div>'; }).join('');
+  };
+
+  /* openReport payments/replacement */
+  var _or=window.openReport;
+  if(typeof _or==='function'){
+    window.openReport=function(type,key){
+      if(type==='payments'||type==='replacement'){
+        try{ if(typeof hideMainPagesForDetail==='function') hideMainPagesForDetail(); }catch(e){}
+        var rp=$('reportPage'); if(rp) rp.style.display='block';
+        if(window.KE) KE._repType=type;
+        var hub=$('reportHub');
+        if(type==='payments'){ KE104.renderPayDayReport();
+          var rows=[]; J('kalyan_orders_v1',[]).forEach(function(o){ (o.payments||[]).forEach(function(p){ var iso=payDateISO(p); if(!inPeriodISO(iso)) return; rows.push({o:o,p:p,iso:iso}); }); });
+          rows.sort(function(a,b){ return String(b.iso).localeCompare(String(a.iso)); });
+          if(hub) hub.innerHTML='<h3>💰 Payments</h3>'+(rows.length?rows.slice(0,100).map(function(r){ return '<div style="background:#fff;border-radius:10px;padding:10px;margin-bottom:6px"><b>'+esc(r.o.shop||'')+'</b> · '+esc(r.o.orderNo||'')+'<br><span style="font-size:13px">'+rs(r.p.amt)+' | '+esc(r.p.mode||'')+' | '+esc(r.iso)+'</span></div>'; }).join(''):'<p style="color:#888">No payments</p>');
+        } else {
+          var list=J(RK,[]);
+          if(hub) hub.innerHTML='<h3>🔄 Replacements</h3>'+(list.length?list.slice(0,80).map(function(r){ return '<div style="background:#fff;border-radius:10px;padding:10px;margin-bottom:6px"><b>'+esc(r.product)+'</b> × '+r.qty+' · '+esc(r.status)+'<br><span style="font-size:13px">'+esc(r.orderNo)+'</span></div>'; }).join(''):'<p style="color:#888">None</p>');
+        }
+        return;
+      }
+      return _or.apply(this,arguments);
+    };
+  }
+  var _rr=window.renderReportsHub;
+  if(typeof _rr==='function'){ window.renderReportsHub=function(){ var r=_rr.apply(this,arguments); try{ KE104.renderPayDayReport(); }catch(e){} return r; }; }
+
+  var _omp=window.openMenuPage;
+  if(typeof _omp==='function'){ window.openMenuPage=function(which){ var map={add:'addPage',remove:'removePage',cloud:'cloudPage',sync:'syncPage',backup:'backupPage',new:'newPage',modifydelete:'modifyDeletePage'}; var r=_omp.apply(this,arguments); try{ if(map[which]) KEPages.open(map[which]); }catch(e){} return r; }; }
+  var _bfm=window.backFromMenuPage;
+  if(typeof _bfm==='function'){ window.backFromMenuPage=function(){ try{ KEPages.closeAllTo('admin'); }catch(e){} return _bfm.apply(this,arguments); }; }
+
+  try{ KE104.refreshBadge(); }catch(e){}
+  setInterval(function(){ try{ KE104.refreshBadge(); }catch(e){} },15000);
+  console.log('[KE] VER110 full pack ready');
+})();
+</script>
+
 </body>
 </html>
