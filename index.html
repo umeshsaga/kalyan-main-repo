@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -258,6 +258,21 @@ try{ if(localStorage.getItem('kalyan_session_v1')){ document.documentElement.cla
 #modifyProductList div[style*="display:grid"]>input,#modifyProductList div[style*="display:grid"]>select,#snList div[style*="display:grid"]>input:not([type=checkbox]),#snSearch{width:100%}
 #modifyProductList div[style*="display:flex"]>input,#modifyProductList div[style*="display:flex"]>select{min-width:0}
 </style>
+
+<style id="keStockCardCSS">
+.stkRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
+.stkBadge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:900;letter-spacing:.2px;line-height:1.2}
+.stkOk{background:#E8F5E9;color:#1B7A34;border:1.5px solid #A5D6A7}
+.stkLow{background:#FFF3E0;color:#E65100;border:1.5px solid #FFB74D}
+.stkOut{background:#FFEBEE;color:#C62828;border:1.5px solid #EF9A9A}
+.stkNA{background:#F5F5F5;color:#888;border:1.5px solid #E0E0E0}
+.stkHint{font-size:11px;font-weight:800;color:#C62828}
+.card.stkWarn{outline:3px solid #D32F2F;outline-offset:2px;background:#FFF8F8 !important}
+.card.stkLowCard{outline:2px solid #FF9800;outline-offset:1px}
+.card[data-stock-state="out"]{opacity:.92}
+.card[data-stock-state="out"] .stkBadge{animation:none}
+</style>
+
 </head>
 <body class="gateLocked">
 
@@ -1552,7 +1567,14 @@ function buildProducts(list){
       var rate=parseFloat(p.rate)||0; var _stkMap={}; safeCall(function(){ _stkMap=getStock(); });  if(_stkMap[p.name]!=null && (parseInt(_stkMap[p.name])||0)<=0){ var _anyPos=false; try{ Object.keys(_stkMap).forEach(function(k){ if((parseInt(_stkMap[k])||0)>0) _anyPos=true; }); }catch(e){console.warn('[KE]',e);} if(_anyPos) return; } var unitLabel=p.unitLabel||'UNIT'; var mrp=parseFloat(p.mrp)||rate; var cq=parseInt(p.caseQty)||0; var weight=p.weight||''; var scheme=p.scheme||''; var casePrice=p.casePrice||'';
       var img=''; if(p.img){ img='<img class="pimg" src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async" onclick="openPhotoZoom(this)" onerror="this.style.display=\'none\'">'; }
       var caseBox = cq>0 ? '<div class="box"><label>CASE</label><input class="num case" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="caseinfo">'+cq+' '+unitLabel+' / Case</div><div class="btnrow"><button class="minus" onclick="chg(this,\'c\',-1)">-</button><button class="plus" onclick="chg(this,\'c\',1)">+</button></div></div>' : '<div class="box" style="opacity:.45"><label>CASE</label><div class="num">-</div><small>No Case</small></div>';
-      h+='<div class="card" data-cat="'+esc(p.cat)+'" data-name="'+esc(p.name.toLowerCase())+'" data-rate="'+rate+'" data-case="'+cq+'" data-unitlabel="'+unitLabel+'">'+img+'<h3>'+esc(p.name)+(weight?' <small style="color:#888;font-size:13px">('+esc(weight)+')</small>':'')+'</h3>'+'<span class="mrp">MRP Rs '+mrp+'</span> <span class="rate">Rs '+rate.toFixed(2)+'</span>'+(_stkMap[p.name]!=null?(function(){var _sv=parseInt(_stkMap[p.name],10);var _low=!isNaN(_sv)&&_sv<=5;return '<span style="display:inline-block;background:'+(_low?'#FFEBEE':'#E8F5E9')+';color:'+(_low?'#C62828':'#1A8A3A')+';border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800;margin-left:4px">'+(_low?'⚠️ LOW ':'')+'Stock: '+_stkMap[p.name]+'</span>';})():'')+'<div class="editRow" style="display:flex;gap:6px;margin-top:6px;align-items:center"><label style="font-size:12px;font-weight:800;color:#555;white-space:nowrap">Rate ₹<input class="rateInp" type="number" step="0.01" min="0" value="'+rate+'" oninput="rateChanged(this)" onclick="this.select()" style="width:76px;padding:6px 6px;border:1.5px solid #FF7A00;border-radius:8px;font-size:14px;font-weight:800;margin-left:3px"></label><input class="schemeInp" type="text" placeholder="Scheme, jaise 10+1" value="'+esc(scheme)+'" style="flex:1;padding:6px 8px;border:1.5px solid #ccc;border-radius:8px;font-size:13px"></div>'+'<div class="boxes"><div class="box"><label>'+unitLabel+'</label><input class="num unit" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="btnrow"><button class="minus" onclick="chg(this,\'u\',-1)">-</button><button class="plus" onclick="chg(this,\'u\',1)">+</button></div></div>'+caseBox+'</div></div>';
+      h+='<div class="card" data-cat="'+esc(p.cat)+'" data-name="'+esc(p.name.toLowerCase())+'" data-rate="'+rate+'" data-case="'+cq+'" data-unitlabel="'+unitLabel+'">'+img+'<h3>'+esc(p.name)+(weight?' <small style="color:#888;font-size:13px">('+esc(weight)+')</small>':'')+'</h3>'+'<span class="mrp">MRP Rs '+mrp+'</span> <span class="rate">Rs '+rate.toFixed(2)+'</span>'+(function(){
+        var _sv=_stkMap[p.name];
+        if(_sv==null||_sv==='') return '<div class="stkRow" data-stock="na"><span class="stkBadge stkNA">Stock: —</span></div>';
+        var n=parseInt(_sv,10); if(isNaN(n)) n=0;
+        var cls=n<=0?'stkOut':(n<=5?'stkLow':'stkOk');
+        var label=n<=0?'OUT OF STOCK':(n<=5?'⚠️ LOW STOCK':'✓ IN STOCK');
+        return '<div class="stkRow" data-stock="'+n+'"><span class="stkBadge '+cls+'">'+label+' · '+n+' unit</span><span class="stkHint"></span></div>';
+      })()+'<div class="editRow" style="display:flex;gap:6px;margin-top:6px;align-items:center"><label style="font-size:12px;font-weight:800;color:#555;white-space:nowrap">Rate ₹<input class="rateInp" type="number" step="0.01" min="0" value="'+rate+'" oninput="rateChanged(this)" onclick="this.select()" style="width:76px;padding:6px 6px;border:1.5px solid #FF7A00;border-radius:8px;font-size:14px;font-weight:800;margin-left:3px"></label><input class="schemeInp" type="text" placeholder="Scheme, jaise 10+1" value="'+esc(scheme)+'" style="flex:1;padding:6px 8px;border:1.5px solid #ccc;border-radius:8px;font-size:13px"></div>'+'<div class="boxes"><div class="box"><label>'+unitLabel+'</label><input class="num unit" type="number" value="0" min="0" oninput="qtyTyped(this)" onclick="this.select()"><div class="btnrow"><button class="minus" onclick="chg(this,\'u\',-1)">-</button><button class="plus" onclick="chg(this,\'u\',1)">+</button></div></div>'+caseBox+'</div></div>';
     });
   });
   all.innerHTML=h; try{ var _kids=Array.prototype.slice.call(all.children); for(var _ci=0;_ci<_kids.length;_ci++){ if(_kids[_ci].classList.contains('cat')){ var _nx=_kids[_ci+1]; if(!_nx||_nx.classList.contains('cat')){ _kids[_ci].parentNode.removeChild(_kids[_ci]); } } } }catch(e){console.warn('[KE]',e);} try{ KE.expandedCats={}; if(order.length) KE.expandedCats[order[0]]=true; var _cur=''; Array.prototype.forEach.call(all.children,function(el){ if(el.classList.contains('cat')){ _cur=el.getAttribute('data-cat')||''; el.style.cursor='pointer'; var _a=el.querySelector('.catArrow'); if(!_a){ _a=document.createElement('span'); _a.className='catArrow'; _a.style.cssText='float:right;font-size:16px;font-weight:900'; el.appendChild(_a);} _a.innerText=KE.expandedCats[_cur]?'▼':'▶'; } else if(el.classList.contains('card')){ el.style.display=KE.expandedCats[_cur]?'':'none'; } }); }catch(e){console.warn('[KE]',e);} if(window.update) update(); setTimeout(function(){ safeCall(function(){ buildChips(); }); },100); try{ var _sv=((document.getElementById('search')||{}).value||''); if(!_sv.trim() && KE.activeCat && KE.activeCat!=='ALL' && window.filterCat) filterCat(KE.activeCat, null); }catch(e){console.warn('[KE]',e);}  return true;
@@ -10102,6 +10124,308 @@ if(typeof _rsm==='function'){ window.renderSalesmen=function(){ var r=_rsm.apply
   try{ KE104.refreshBadge(); }catch(e){}
   setInterval(function(){ try{ KE104.refreshBadge(); }catch(e){} },15000);
   console.log('[KE] VER110 full pack ready');
+})();
+</script>
+
+
+<script>
+/* Stock UI live check on product cards */
+(function(){
+  function getStk(){ try{ return JSON.parse(localStorage.getItem(typeof ST_KEY!=='undefined'?ST_KEY:'kalyan_stock_v1')||'{}'); }catch(e){ return {}; } }
+  function cardName(c){
+    var h=c.querySelector('h3'); if(!h) return '';
+    var t=(h.childNodes[0]?h.childNodes[0].textContent:h.textContent)||'';
+    return t.trim();
+  }
+  function needQty(c){
+    var u=parseInt((c.querySelector('.unit')||{}).value,10)||0;
+    var cs=parseInt((c.querySelector('.case')||{}).value,10)||0;
+    var cq=parseInt(c.getAttribute('data-case'),10)||0;
+    return u+(cs*cq);
+  }
+  window.KE_refreshCardStockUI=function(){
+    var st=getStk();
+    document.querySelectorAll('#all .card, .wrap .card').forEach(function(c){
+      var name=cardName(c);
+      if(!name) return;
+      var left=null;
+      if(st[name]!=null) left=parseInt(st[name],10);
+      else {
+        try{ Object.keys(st).forEach(function(k){ if(left==null && window.sameName && window.sameName(k,name)) left=parseInt(st[k],10); }); }catch(e){}
+      }
+      var row=c.querySelector('.stkRow');
+      var badge=c.querySelector('.stkBadge');
+      var hint=c.querySelector('.stkHint');
+      var need=needQty(c);
+      if(left==null||isNaN(left)){
+        c.setAttribute('data-stock-state','na');
+        c.classList.remove('stkWarn','stkLowCard');
+        if(badge){ badge.className='stkBadge stkNA'; badge.textContent='Stock: —'; }
+        if(hint) hint.textContent='';
+        return;
+      }
+      var cls=left<=0?'stkOut':(left<=5?'stkLow':'stkOk');
+      var label=left<=0?'OUT OF STOCK':(left<=5?'⚠️ LOW STOCK':'✓ IN STOCK');
+      if(badge){ badge.className='stkBadge '+cls; badge.textContent=label+' · '+left+' unit'; }
+      if(row) row.setAttribute('data-stock', left);
+      c.setAttribute('data-stock-state', left<=0?'out':(left<=5?'low':'ok'));
+      if(need>0 && need>left){
+        c.classList.add('stkWarn'); c.classList.remove('stkLowCard');
+        if(hint) hint.textContent='Order '+need+' > stock '+left;
+      } else if(left<=5){
+        c.classList.add('stkLowCard'); c.classList.remove('stkWarn');
+        if(hint) hint.textContent= left<=0?'Godown me nahi':'Jaldi khatam';
+      } else {
+        c.classList.remove('stkWarn','stkLowCard');
+        if(hint) hint.textContent='';
+      }
+    });
+  };
+  /* hook common qty updaters */
+  function hook(name){
+    var fn=window[name]; if(typeof fn!=='function'||fn._stkUI) return;
+    window[name]=function(){ var r=fn.apply(this,arguments); try{ KE_refreshCardStockUI(); }catch(e){} return r; };
+    window[name]._stkUI=1;
+  }
+  ['update','chg','qtyTyped','setQty'].forEach(hook);
+  var _rp=window.renderProducts;
+  if(typeof _rp==='function'&&!_rp._stkUI){
+    window.renderProducts=function(){ var r=_rp.apply(this,arguments); setTimeout(function(){ try{ KE_refreshCardStockUI(); }catch(e){} },30); return r; };
+    window.renderProducts._stkUI=1;
+  }
+  /* also after catalog rebuild */
+  setTimeout(function(){ try{ KE_refreshCardStockUI(); }catch(e){} },800);
+  document.addEventListener('input',function(e){
+    if(e.target && (e.target.classList.contains('unit')||e.target.classList.contains('case')||e.target.classList.contains('num'))){
+      try{ KE_refreshCardStockUI(); }catch(e2){}
+    }
+  }, true);
+})();
+</script>
+
+
+<script>
+/* ===== KE_DEL: permanent delete tombstones — phone + block re-sync from Sheet/DB ===== */
+(function(){
+  var KEY='kalyan_deleted_v1';
+  function J(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||'null'); return v==null?d:v; }catch(e){ return d; } }
+  function S(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function dig(m){ return String(m||'').replace(/\D/g,''); }
+  function load(){
+    var d=J(KEY, null);
+    if(!d || typeof d!=='object') d={orders:{}, customers:{}, shops:{}};
+    if(!d.orders) d.orders={}; if(!d.customers) d.customers={}; if(!d.shops) d.shops={};
+    return d;
+  }
+  function save(d){ S(KEY, d); }
+  function now(){ return new Date().toISOString(); }
+
+  window.KE_DEL = {
+    isOrderGone: function(no){ no=String(no||''); if(!no) return false; return !!load().orders[no]; },
+    isCustomerGone: function(mobile){ var m=dig(mobile); if(!m) return false; var d=load(); return !!(d.customers[m]||d.shops[m]); },
+    markOrder: function(no){ no=String(no||''); if(!no) return; var d=load(); d.orders[no]=now(); save(d); },
+    markCustomer: function(mobile){ var m=dig(mobile); if(!m) return; var d=load(); d.customers[m]=now(); d.shops[m]=now(); save(d); },
+    unmarkOrder: function(no){ var d=load(); delete d.orders[String(no||'')]; save(d); },
+    unmarkCustomer: function(mobile){ var m=dig(mobile); var d=load(); delete d.customers[m]; delete d.shops[m]; save(d); },
+    filterOrders: function(arr){ return (arr||[]).filter(function(o){ return !KE_DEL.isOrderGone(o.orderNo); }); },
+    purgeLocalOrders: function(nos){
+      var set={}; (nos||[]).forEach(function(n){ set[String(n)]=1; KE_DEL.markOrder(n); });
+      var arr=J('kalyan_orders_v1',[]);
+      var kept=arr.filter(function(o){ return !set[String(o.orderNo||'')]; });
+      S('kalyan_orders_v1', kept);
+      try{ var sm=J('kalyan_synced_v1',{}); nos.forEach(function(n){ delete sm[n]; }); S('kalyan_synced_v1', sm); }catch(e){}
+      return kept;
+    },
+    cloudDeleteOrders: function(nos){
+      if(typeof keDelEnqueue!=='function') return;
+      var items=[];
+      (nos||[]).forEach(function(orderNo){
+        var enc=encodeURIComponent(orderNo);
+        items.push({s:'db',p:'order_items?order_no=eq.'+enc});
+        items.push({s:'db',p:'orders?order_no=eq.'+enc});
+        items.push({s:'sheet',t:'order_items',k:'order_no',v:orderNo});
+        items.push({s:'sheet',t:'orders',k:'order_no',v:orderNo});
+      });
+      if(items.length) keDelEnqueue(items);
+    },
+    cloudDeleteCustomer: function(mobile){
+      var m=dig(mobile);
+      if(!m || typeof keDelEnqueue!=='function') return;
+      var enc=encodeURIComponent(m);
+      keDelEnqueue([
+        {s:'db',p:'customers?mobile=eq.'+enc},
+        {s:'db',p:'shops?mobile=eq.'+enc},
+        {s:'sheet',t:'customers',k:'mobile',v:m},
+        {s:'sheet',t:'shops',k:'mobile',v:m}
+      ]);
+    },
+    purgeCustomerLocal: function(mobile){
+      var m=dig(mobile);
+      KE_DEL.markCustomer(m);
+      try{
+        var shops=J('kalyan_shops_v1',[]).filter(function(s){ return dig(s.mobile)!==m; });
+        S('kalyan_shops_v1', shops);
+      }catch(e){}
+      try{
+        var custs=J('kalyan_customers_v1',[]).filter(function(x){ return dig(x.mobile)!==m; });
+        S('kalyan_customers_v1', custs);
+      }catch(e){}
+    },
+    ordersForMobile: function(mobile){
+      var m=dig(mobile);
+      return J('kalyan_orders_v1',[]).filter(function(o){ return dig(o.mobile)===m; }).map(function(o){ return o.orderNo; });
+    }
+  };
+
+  /* ---- wrap deleteOrder ---- */
+  var _delOrder = window.deleteOrder;
+  if(typeof _delOrder==='function'){
+    window.deleteOrder = function(orderNo){
+      var arr=[]; try{arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');}catch(e){arr=[];}
+      var o=null; for(var i=0;i<arr.length;i++){ if(arr[i].orderNo===orderNo){ o=arr[i]; break; } }
+      if(!o){ alert('Order not found'); return; }
+      if(!confirm('🗑️ Order DELETE karein?\n\nOrder No: '+orderNo+'\nShop: '+(o.shop||'')+'\nTotal: Rs '+(o.total||0)+'\n\nPhone + Sheet + Database se hatega.\nWapas sync se nahi aayega.')) return;
+      KE_DEL.markOrder(orderNo);
+      var kept=arr.filter(function(x){ return x.orderNo!==orderNo; });
+      try{ localStorage.setItem('kalyan_orders_v1', JSON.stringify(kept)); }catch(e){}
+      try{ var sm=JSON.parse(localStorage.getItem('kalyan_synced_v1')||'{}'); delete sm[orderNo]; localStorage.setItem('kalyan_synced_v1', JSON.stringify(sm)); }catch(e){}
+      KE_DEL.cloudDeleteOrders([orderNo]);
+      try{ if(typeof renderHistory==='function') renderHistory(); }catch(e){}
+      try{ if(typeof renderVasuli==='function') renderVasuli(); }catch(e){}
+      try{ if(typeof renderAdmin==='function') renderAdmin(); }catch(e){}
+      try{ if(typeof updateSyncBadge==='function') updateSyncBadge(); }catch(e){}
+      try{ if(typeof renderOrderOptionsList==='function') renderOrderOptionsList(); }catch(e){}
+      alert('✅ Order deleted (local + cloud queue): '+orderNo);
+    };
+  }
+
+  /* ---- wrap deleteCustomer ---- */
+  window.deleteCustomer = function(mobile){
+    mobile=dig(mobile);
+    var list = (typeof getFullCustomerListData==='function') ? getFullCustomerListData() : [];
+    var c=null; for(var i=0;i<list.length;i++){ if(dig(list[i].mobile)===mobile){ c=list[i]; break; } }
+    if(!c){ alert('Customer not found'); return; }
+    var related = KE_DEL.ordersForMobile(mobile);
+    var msg='🗑️ Customer DELETE karein?\n\n'+(c.name||'')+' - '+mobile+'\n\nPhone + Sheet + Database se hatega.';
+    if(related.length){
+      msg += '\n\nIs customer ke '+related.length+' order(s) bhi DELETE honge:\n'+related.slice(0,8).join(', ')+(related.length>8?' …':'');
+      msg += '\n\nOK = customer + orders sab delete\nCancel = mat hatao';
+    } else {
+      msg += '\n\nYe wapas sync se nahi aayega!';
+    }
+    if(!confirm(msg)) return;
+    KE_DEL.purgeCustomerLocal(mobile);
+    KE_DEL.cloudDeleteCustomer(mobile);
+    if(related.length){
+      KE_DEL.purgeLocalOrders(related);
+      KE_DEL.cloudDeleteOrders(related);
+    }
+    try{ if(typeof renderFullCustomerList==='function') renderFullCustomerList(); }catch(e){}
+    try{ if(typeof renderCustomers==='function') renderCustomers(); }catch(e){}
+    try{ if(typeof renderHistory==='function') renderHistory(); }catch(e){}
+    try{ if(typeof renderVasuli==='function') renderVasuli(); }catch(e){}
+    try{ if(typeof renderAdmin==='function') renderAdmin(); }catch(e){}
+    alert('✅ Customer deleted: '+(c.name||mobile)+(related.length?('\n+ '+related.length+' order(s)'):''));
+  };
+
+  var _rm = window.removeCustomer;
+  if(typeof _rm==='function'){
+    window.removeCustomer = function(i){
+      var list = (typeof getCustomers==='function') ? getCustomers() : [];
+      var c=list[i];
+      if(!c) return _rm.apply(this, arguments);
+      if(!confirm('Kya "'+c.name+'" ko Customer list se hatana hai?\n\nPhone + cloud se delete + dubara sync block.')) return;
+      KE_DEL.purgeCustomerLocal(c.mobile);
+      KE_DEL.cloudDeleteCustomer(c.mobile);
+      try{ if(typeof renderCustomers==='function') renderCustomers(); }catch(e){}
+      try{ if(typeof renderFullCustomerList==='function') renderFullCustomerList(); }catch(e){}
+    };
+  }
+  window.removeCustomerByMobile = function(mobile){
+    if(!confirm('Kya is customer ko hatana hai?\nPhone + cloud delete, sync se wapas nahi.')) return;
+    KE_DEL.purgeCustomerLocal(mobile);
+    KE_DEL.cloudDeleteCustomer(mobile);
+    try{ if(typeof renderCustomers==='function') renderCustomers(); }catch(e){}
+    try{ if(typeof renderFullCustomerList==='function') renderFullCustomerList(); }catch(e){}
+  };
+
+  /* ---- getFullCustomerListData: skip tombstones ---- */
+  var _gfc = window.getFullCustomerListData;
+  if(typeof _gfc==='function'){
+    window.getFullCustomerListData = function(){
+      var list = _gfc.apply(this, arguments) || [];
+      return list.filter(function(c){ return !KE_DEL.isCustomerGone(c.mobile); });
+    };
+  }
+
+  /* ---- getLocalOrders / display filters ---- */
+  var _glo = window.getLocalOrders;
+  if(typeof _glo==='function'){
+    window.getLocalOrders = function(){
+      var arr = _glo.apply(this, arguments) || [];
+      var filtered = KE_DEL.filterOrders(arr);
+      if(filtered.length !== arr.length){
+        try{ localStorage.setItem('kalyan_orders_v1', JSON.stringify(filtered)); }catch(e){}
+      }
+      return filtered;
+    };
+  }
+
+  /* ---- pullOrdersFromSb: never re-add tombstoned ---- */
+  function wrapPullOrders(fn){
+    if(typeof fn!=='function') return fn;
+    return async function(showMsg){
+      /* temporarily wrap localStorage set for orders during pull - safer: patch after */
+      var added = await fn.apply(this, arguments);
+      try{
+        var arr = JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');
+        var next = KE_DEL.filterOrders(arr);
+        if(next.length !== arr.length){
+          localStorage.setItem('kalyan_orders_v1', JSON.stringify(next));
+          console.log('[KE_DEL] stripped', arr.length-next.length, 'tombstoned orders after pull');
+        }
+      }catch(e){}
+      return added;
+    };
+  }
+  if(typeof window.pullOrdersFromSb==='function'){
+    window.pullOrdersFromSb = wrapPullOrders(window.pullOrdersFromSb);
+  }
+  /* also wrap late overrides: poll */
+  var _pullWatch = setInterval(function(){
+    if(window.pullOrdersFromSb && !window.pullOrdersFromSb._keDel){
+      window.pullOrdersFromSb = wrapPullOrders(window.pullOrdersFromSb);
+      window.pullOrdersFromSb._keDel = 1;
+    }
+  }, 2000);
+  setTimeout(function(){ clearInterval(_pullWatch); }, 30000);
+
+  var _pc = window.pullCustomersFromSb;
+  if(typeof _pc==='function'){
+    window.pullCustomersFromSb = async function(showMsg){
+      var n = await _pc.apply(this, arguments);
+      try{
+        var custs = JSON.parse(localStorage.getItem('kalyan_customers_v1')||'[]').filter(function(c){ return !KE_DEL.isCustomerGone(c.mobile); });
+        localStorage.setItem('kalyan_customers_v1', JSON.stringify(custs));
+        var shops = JSON.parse(localStorage.getItem('kalyan_shops_v1')||'[]').filter(function(c){ return !KE_DEL.isCustomerGone(c.mobile); });
+        localStorage.setItem('kalyan_shops_v1', JSON.stringify(shops));
+      }catch(e){}
+      return n;
+    };
+  }
+
+  /* strip on load */
+  try{
+    var arr=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]');
+    var n=KE_DEL.filterOrders(arr);
+    if(n.length!==arr.length) localStorage.setItem('kalyan_orders_v1', JSON.stringify(n));
+  }catch(e){}
+  try{
+    var custs=JSON.parse(localStorage.getItem('kalyan_customers_v1')||'[]').filter(function(c){ return !KE_DEL.isCustomerGone(c.mobile); });
+    localStorage.setItem('kalyan_customers_v1', JSON.stringify(custs));
+  }catch(e){}
+
+  console.log('[KE] KE_DEL permanent delete + tombstone ready');
 })();
 </script>
 
