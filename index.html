@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER115c: Session admin pw for cloud users RPC. | KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER115d: No credential hints on login errors. | KE_x5f_VER115c: Session admin pw for cloud users RPC. | KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -1145,7 +1145,7 @@ function unlockGate(){
   // Staff password (3-9 digits) is NOT a shop mobile — show correct error
   if(raw.length>=3 && raw.length<=9){
     document.getElementById('gateMobile').classList.add('err');
-    gateShowErr('⚠️ Admin/Salesman login fail — Database connect + ke_users check karo (ID/Password)');
+    gateShowErr('⚠️ Login fail — ID ya password galat, ya Database connect check karo');
     return;
   }
   var raw10=raw; if(raw10.length>10) raw10=raw10.slice(-10);
@@ -5789,9 +5789,9 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
       <textarea id="kclCuSql" readonly></textarea>
       <button type="button" class="cuBtn cuPurple" onclick="cuCopySql()">📋 SQL COPY KARO</button>
     </div>
-    <label class="cuLbl" for="kclAdminPw">Cloud Admin Password (DB — jaise 48291)</label>
-    <input id="kclAdminPw" class="cuInp" type="password" inputmode="numeric" maxlength="9" placeholder="Admin password digits" autocomplete="current-password">
-    <p class="cuNote">Password phone me save nahi hota — sirf is session ke liye. Login ke baad yahan bhi daal sakte ho.</p>
+    <label class="cuLbl" for="kclAdminPw">Cloud Admin Password (is session ke liye)</label>
+    <input id="kclAdminPw" class="cuInp" type="password" inputmode="numeric" maxlength="9" placeholder="Admin password" autocomplete="current-password">
+    <p class="cuNote">Password yahan sirf cloud save/list ke liye (session). Screen par real password kabhi hint nahi dikhega.</p>
     <button type="button" class="cuBtn cuGreen" onclick="cuActivate()">✅ STEP 2: CHECK / CHALU KARO</button>
     <div id="kclCuMsg" class="cuMsg"></div>
   </div>
@@ -5964,7 +5964,7 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
       var sb=null; try{ sb=getSB(); }catch(e){}
       if(!sb){
         done();
-        gateShowErr('⚠️ Supabase connect nahi hai — Admin > DATABASE CONNECT');
+        gateShowErr('⚠️ Database connect nahi hai — SETTING me URL/Key set karo');
         try{ mEl.classList.add('err'); }catch(e){}
         return;
       }
@@ -5972,8 +5972,8 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
         return verifyStaff(id, raw).then(function(res){
           done();
           if(!res.ok){
-            if(res.msg==='neednet') gateShowErr('⚠️ Internet / DB login fail — pehli baar online try karo');
-            else gateShowErr('⚠️ ID ya Password galat (Database ke_users)');
+            if(res.msg==='neednet') gateShowErr('⚠️ Login fail — internet / Database check karo');
+            else gateShowErr('⚠️ Login fail — ID ya password galat');
             try{ mEl.classList.add('err'); }catch(e){}
             return;
           }
@@ -5986,7 +5986,7 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
       }).catch(function(err){
         done();
         console.warn('[KE] login', err);
-        gateShowErr('⚠️ Login error — Database URL/Key + ke_login function check karo');
+        gateShowErr('⚠️ Login fail — Database connection check karo');
         try{ mEl.classList.add('err'); }catch(e){}
       });
     };
@@ -6040,7 +6040,7 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
     var pw='';
     try{ var el=$('kclAdminPw'); if(el&&el.value) pw=el.value.trim(); }catch(e){}
     if(!pw){
-      try{ pw=prompt('Cloud admin password (DB wala, jaise 48291):','')||''; }catch(e){ pw=''; }
+      try{ pw=prompt('Cloud admin password:','')||''; }catch(e){ pw=''; }
     }
     if(pw){ try{ sessionStorage.setItem('ke_session_pw', pw); }catch(e){} }
     return {p_admin_id:id, p_admin_pw:pw};
@@ -10841,7 +10841,7 @@ window.KE_forceDelFlush = function(){
       var j=res.j;
       if(Array.isArray(j)) j=j[0];
       if(!j || !j.ok){
-        try{ mEl.classList.add('err'); gateShowErr('⚠️ ID/Password galat — ke_users me check karo (id=ad, pw=48291)'); }catch(e){}
+        try{ mEl.classList.add('err'); gateShowErr('⚠️ Login fail — ID ya password galat'); }catch(e){}
         return;
       }
       try{
@@ -10873,7 +10873,7 @@ window.KE_forceDelFlush = function(){
     }).catch(function(err){
       done();
       console.warn('[KE] ke_login', err);
-      try{ mEl.classList.add('err'); gateShowErr('⚠️ Network/DB error — URL, Key, ke_login grant check karo'); }catch(e){}
+      try{ mEl.classList.add('err'); gateShowErr('⚠️ Login fail — network ya Database check karo'); }catch(e){}
     });
   };
   console.log('[KE] VER115b staff login → ke_login RPC');
