@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER115c: Session admin pw for cloud users RPC. | KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -5789,6 +5789,9 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
       <textarea id="kclCuSql" readonly></textarea>
       <button type="button" class="cuBtn cuPurple" onclick="cuCopySql()">📋 SQL COPY KARO</button>
     </div>
+    <label class="cuLbl" for="kclAdminPw">Cloud Admin Password (DB — jaise 48291)</label>
+    <input id="kclAdminPw" class="cuInp" type="password" inputmode="numeric" maxlength="9" placeholder="Admin password digits" autocomplete="current-password">
+    <p class="cuNote">Password phone me save nahi hota — sirf is session ke liye. Login ke baad yahan bhi daal sakte ho.</p>
     <button type="button" class="cuBtn cuGreen" onclick="cuActivate()">✅ STEP 2: CHECK / CHALU KARO</button>
     <div id="kclCuMsg" class="cuMsg"></div>
   </div>
@@ -6020,7 +6023,28 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
   /* ---- USERS & KEYS page (sirf Admin) ---- */
   var pg=$('cloudUsersPage');
   function cmsg(t,kind){ var m=$('kclCuMsg'); m.className='cuMsg '+(kind||'info'); m.textContent=t; }
-  function adm(){ var a=getAdminCred(); return {p_admin_id:a.id,p_admin_pw:a.pw}; }
+  function adm(){
+    var a=getAdminCred();
+    var id=(a&&a.id)||'';
+    var pw='';
+    try{ pw=sessionStorage.getItem('ke_session_pw')||''; }catch(e){}
+    if(!pw){ try{ var el=$('kclAdminPw'); if(el) pw=(el.value||'').trim(); }catch(e){} }
+    if(!pw){ try{ pw=sessionStorage.getItem('ke_session_pw')||''; }catch(e){} }
+    /* last resort: empty will fail clearly */
+    return {p_admin_id:id, p_admin_pw:pw};
+  }
+  function ensureAdminPw(){
+    var a=adm();
+    if(a.p_admin_id && a.p_admin_pw) return a;
+    var id=a.p_admin_id||'ad';
+    var pw='';
+    try{ var el=$('kclAdminPw'); if(el&&el.value) pw=el.value.trim(); }catch(e){}
+    if(!pw){
+      try{ pw=prompt('Cloud admin password (DB wala, jaise 48291):','')||''; }catch(e){ pw=''; }
+    }
+    if(pw){ try{ sessionStorage.setItem('ke_session_pw', pw); }catch(e){} }
+    return {p_admin_id:id, p_admin_pw:pw};
+  }
   function isAdmin(){ var r=null; try{ r=getRole(); }catch(e){console.warn('[KE]',e);} return !!(r&&r.role==='admin'); }
   var ERR={denied:'Admin ID/Password cloud se match nahi hua',id:'Login ID sirf chhote akshar/number (2-30)',role:'Role galat',name:'Naam likho',self:'Apna khud ka role/active/delete nahi badal sakte',pw:'Password sirf number, 3 se 9 digit',pwreq:'Naye user ke liye password zaruri hai',key:'Key naam: chhote akshar/number/_ (1-60)'};
   function emsg(e){ return (e&&e.error&&ERR[e.error])||'Nahi hua'; }
@@ -6033,14 +6057,14 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
   }
   function loadUsers(){
     var box=$('kclCuList'); box.innerHTML='<div class="cuNote">⏳ Load ho raha hai...</div>';
-    rpc('ke_user_list',adm(),8000).then(function(j){
+    rpc('ke_user_list',ensureAdminPw(),8000).then(function(j){
       if(!(j&&j.ok)){ box.innerHTML='<div class="cuNote">❌ '+E(emsg(j))+'</div>'; return; }
       box.innerHTML=j.users.length?j.users.map(function(u){ return '<div class="cuRow"><div class="t"><b>'+E(u.name)+'</b> '+(u.role==='admin'?'👑':'🧑‍💼')+'<br><small>ID: '+E(u.id)+' • '+E(u.role)+(u.active?'':' • band')+'</small></div><button class="cuEdit" onclick="cuEdit(\''+E(u.id)+'\')">EDIT</button><button class="cuDel" onclick="cuDel(\''+E(u.id)+'\')">DEL</button></div>'; }).join(''):'<div class="cuNote">Koi user nahi</div>';
     },function(e){ box.innerHTML='<div class="cuNote">❌ '+E(netErr(e))+'</div>'; });
   }
   function loadKeys(){
     var box=$('kclCuKeyList'); box.innerHTML='<div class="cuNote">⏳ Load ho raha hai...</div>';
-    rpc('ke_config_list',adm(),8000).then(function(j){
+    rpc('ke_config_list',ensureAdminPw(),8000).then(function(j){
       if(!(j&&j.ok)){ box.innerHTML='<div class="cuNote">❌ '+E(emsg(j))+'</div>'; return; }
       var lbl={'public':'sabko','salesman':'admin+salesman','admin':'sirf admin'};
       box.innerHTML=j.items.length?j.items.map(function(c){ var v=String(c.value||''); return '<div class="cuRow"><div class="t"><b>'+E(c.key)+'</b> <small>('+(lbl[c.min_role]||c.min_role)+')</small><br><small>'+E(v.length>46?v.slice(0,46)+'…':v)+(c.note?' • '+E(c.note):'')+'</small></div><button class="cuEdit" onclick="ckEdit(\''+E(c.key)+'\')">EDIT</button><button class="cuDel" onclick="ckDel(\''+E(c.key)+'\')">DEL</button></div>'; }).join(''):'<div class="cuNote">Abhi koi key nahi</div>';
@@ -6083,7 +6107,7 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
     }).then(function(j){
       if(!j||j.ok!==false) throw new Error('ke_login ka jawab galat'); return rpc('ke_config_public',{},9000);
     }).then(function(j){
-      if(!j||j.ok!==true) throw new Error('ke_config_public ka jawab galat'); return rpc('ke_user_list',adm(),9000);
+      if(!j||j.ok!==true) throw new Error('ke_config_public ka jawab galat'); return rpc('ke_user_list',ensureAdminPw(),9000);
     }).then(function(j){
       if(!(j&&j.ok)) throw new Error('Is phone ka Admin ID/Password cloud se match nahi hua');
       setFlag(true); cmsg('✅ Cloud login CHALU ho gaya ('+j.users.length+' user). Ab sab phones par yahi ID/Password chalega.','ok'); paint();
@@ -6102,13 +6126,13 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
   };
   window.cuSave=function(){
     var id=$('kclCuId').value.trim().toLowerCase(), nm=$('kclCuName').value.trim(), role=$('kclCuRole').value, pw=$('kclCuPw').value.trim();
-    var a=adm(); a.p_id=id; a.p_name=nm; a.p_role=role; a.p_pw=pw; a.p_active=true;
+    var a=ensureAdminPw(); a.p_id=id; a.p_name=nm; a.p_role=role; a.p_pw=pw; a.p_active=true;
     cmsg('⏳ Save ho raha hai...','info');
     rpc('ke_user_upsert',a,9000).then(function(j){ if(j&&j.ok){ cmsg('✅ User save ho gaya','ok'); cuClear(); loadUsers(); } else cmsg('⚠️ '+emsg(j),'err'); },function(e){ cmsg('❌ '+netErr(e),'err'); });
   };
   window.cuDel=function(id){
     if(!confirm('"'+id+'" ko delete karna hai?\nWo is ID se login nahi kar payega.')) return;
-    var a=adm(); a.p_id=id;
+    var a=ensureAdminPw(); a.p_id=id;
     rpc('ke_user_delete',a,9000).then(function(j){ if(j&&j.ok){ cmsg('✅ Delete ho gaya','ok'); loadUsers(); } else cmsg('⚠️ '+emsg(j),'err'); },function(e){ cmsg('❌ '+netErr(e),'err'); });
   };
   function ckClear(){ ['kclCkKey','kclCkVal','kclCkNote'].forEach(function(i){ $(i).value=''; }); $('kclCkKey').disabled=false; $('kclCkRole').value='admin'; }
@@ -10822,6 +10846,7 @@ window.KE_forceDelFlush = function(){
       }
       try{
         localStorage.setItem('kalyan_auth_cloud_v1','1');
+        try{ sessionStorage.setItem('ke_session_pw', raw); }catch(e){}
         localStorage.setItem('kalyan_admin_v1', JSON.stringify({id:j.id, pw:'', name:j.name||'Admin'}));
         localStorage.setItem((typeof ROLE_KEY!=='undefined'?ROLE_KEY:'kalyan_role_v1'), JSON.stringify({role:j.role, name:j.name||j.id}));
         /* offline cache */

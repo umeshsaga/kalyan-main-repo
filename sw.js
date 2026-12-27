@@ -1,7 +1,7 @@
 /* Kalyan Enterprises - Service Worker (sw.js) */
 'use strict';
 
-const CACHE_NAME = 'ke-ver115b-v1';
+const CACHE_NAME = 'ke-ver115c-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
