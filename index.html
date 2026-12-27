@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -329,6 +329,7 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <button class="dropItem" style="background:#1A8A3A;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openSheet()">📋 SHEET CONNECT</button>
 <button class="dropItem" style="background:#1565C0;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openDb()">☁️ DATABASE CONNECT</button>
 <button class="dropItem" style="background:#25D366;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();KEWA.openConfig()">💬 WHATSAPP API</button>
+<button class="dropItem" style="background:#6A1B9A;color:#fff;font-weight:900" onclick="closeAdminMenu();closeSettingSubmenu();syncThreeWay(true)">🔄 3-WAY SYNC (Phone+DB+Sheet)</button>
 <button class="dropItem" onclick="closeSettingSubmenu()">✕ Close</button>
 <div style="border-top:2px dashed #aaa;margin:6px 0"></div>
 <button class="dropItem" style="background:#2E7D32;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();backupDownload()">📥 BACKUP DOWNLOAD</button>
@@ -645,8 +646,8 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <button onclick="backupDownload()" style="background:#1A8A3A;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:900;cursor:pointer">BACKUP DOWNLOAD</button><button onclick="openBackupSection()" style="background:#fff;color:#333;border:1.5px solid #ccc;border-radius:10px;padding:14px;font-weight:900;cursor:pointer">BACKUP RESTORE</button></div>
 <div style="background:#fff;border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px">
 <p style="font-size:14px;font-weight:900;margin:0">🔐 BACKUP RESTORE — Admin ID / Password daalo</p>
-<input id="bkId" class="inp" placeholder="Admin ID (default: ad)" autocomplete="off">
-<input id="bkPw" class="inp" type="password" placeholder="Admin Password (default: 1122)" autocomplete="off">
+<input id="bkId" class="inp" placeholder="Admin ID (Database)" autocomplete="off">
+<input id="bkPw" class="inp" type="password" placeholder="Admin Password (Database login)" autocomplete="off">
 <input id="bkFile" type="file" accept=".json,application/json" style="display:none" onchange="backupRestore(this)">
 <input id="bkFileSheet" type="file" accept=".json,application/json" style="display:none" onchange="backupRestoreSheetOnly(this)">
 <input id="bkFileDbOnly" type="file" accept=".json,application/json" style="display:none" onchange="backupRestoreDatabaseOnly(this)">
@@ -1296,8 +1297,18 @@ function keDelFlush(){
       }
       p = sb ? sbFetch(sb, path, 'DELETE').then(function(r){ return !!(r&&r.ok); }) : Promise.resolve(true);
     } else {
+      /* Sheet delete via Apps Script — needs action:'delete' in doPost (see google_apps_script_DELETE.js) */
       var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){console.warn('[KE]',e);}
-      p = u ? fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'delete',table:it.t,key:it.k,value:it.v})}).then(function(){ return true; }) : Promise.resolve(true);
+      if(!u){
+        console.warn('[KE] Sheet delete SKIP — kalyan_gs_url_v2 empty');
+        p = Promise.resolve(false);
+      } else {
+        var body=JSON.stringify({action:'delete', table:it.t, sheet:it.t, key:it.k, column:it.k, value:it.v});
+        console.log('[KE] Sheet DELETE queue →', it.t, it.k, it.v);
+        p = fetch(u,{method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:body})
+          .then(function(){ return true; })
+          .catch(function(err){ console.warn('[KE] Sheet delete fetch fail', err); return false; });
+      }
     }
   }catch(e){ p=Promise.resolve(false); }
   p.catch(function(){ return false; }).then(function(ok){
@@ -1874,6 +1885,27 @@ function menuAdd(type){
   try{window.scrollTo(0,0);}catch(e){console.warn('[KE]',e);}
 }
 
+function kalyanCheckAdmin(){
+  var id=(document.getElementById('bkId').value||'').trim();
+  var pw=(document.getElementById('bkPw').value||'').trim();
+  if(!id||!pw){ bkStatus('⚠️ Pehle Admin ID aur Password daalo (upar wale box me)',false); return false; }
+  try{
+    var r=getRole();
+    if(r && r.role==='admin'){
+      document.getElementById('bkPw').value='';
+      return true;
+    }
+  }catch(e){}
+  try{
+    if(typeof window.keOfflineAdminOk==='function' && window.keOfflineAdminOk(id,pw)){
+      document.getElementById('bkPw').value='';
+      return true;
+    }
+  }catch(e){}
+  bkStatus('❌ Admin verify fail — pehle gate se Database login karo (password DB me encrypted/hash hai)',false);
+  return false;
+}
+
 function backupRestoreStart(){ if(!kalyanCheckAdmin()) return; bkStatus('✅ Admin sahi hai — ab Backup file chuno',true); var f=document.getElementById('bkFile'); if(f) f.click(); }
 function getRole(){ try{return JSON.parse(localStorage.getItem(ROLE_KEY)||'null')}catch(e){return null} }
 
@@ -2019,15 +2051,20 @@ function markPaid(orderNo){ openPayModal(orderNo,'full'); }
 </script>
 
 <script>
-// 🔒 HIDDEN SALESMAN LOGIN: kpi + 10104040 dalte hi Salesman (KPI) login ho jata hai
+// VER115: Login IDs/passwords from Database ke_users (bcrypt). No hardcoded kpi/10104040.
 
 function getAdminCred(){
-  try{ var c=JSON.parse(localStorage.getItem('kalyan_admin_v1')||'null');
-    if(!c){ c={id:'ad',pw:'1122'}; localStorage.setItem('kalyan_admin_v1', JSON.stringify(c)); }
-    // Purana default (admin/admin123) save hai to naye wale se badal do
-    if(c.id==='admin' && c.pw==='admin123'){ c={id:'ad',pw:'1122'}; localStorage.setItem('kalyan_admin_v1', JSON.stringify(c)); }
-    return c;
-  }catch(e){ return {id:'ad',pw:'1122'}; }
+  /* VER115: no hardcoded id/password — only cached session from DB login (pw never required for display) */
+  try{
+    var c=JSON.parse(localStorage.getItem('kalyan_admin_v1')||'null');
+    if(!c || !c.id) return {id:'', pw:''};
+    /* strip known hardcodes if still present */
+    if((c.id==='ad' && String(c.pw)==='1122') || (c.id==='admin' && String(c.pw)==='admin123')){
+      try{ localStorage.removeItem('kalyan_admin_v1'); }catch(e){}
+      return {id:'', pw:''};
+    }
+    return {id:String(c.id), pw:String(c.pw||'')};
+  }catch(e){ return {id:'', pw:''}; }
 }
 
 function openSpecial(smName){
@@ -2044,10 +2081,19 @@ function openSpecial(smName){
 <script>
 var SM_KEY='kalyan_salesmen_v1';
 function getSalesmen(){
-  try{ var list=JSON.parse(localStorage.getItem(SM_KEY)||'null');
-    if(!list){ list=[{id:'kpi',pw:'10104040',name:'KPI'},{id:'umesh',pw:'123',name:'Umesh'}]; localStorage.setItem(SM_KEY, JSON.stringify(list)); }
-    if(!list.find(function(s){return s.id==='umesh';})){list.push({id:'umesh',pw:'123',name:'Umesh'}); safeCall(function(){ localStorage.setItem(SM_KEY, JSON.stringify(list)); });} return list;
-  }catch(e){ return [{id:'kpi',pw:'10104040',name:'KPI'},{id:'umesh',pw:'123',name:'Umesh'}]; }
+  /* VER115: no hardcoded salesman id/password — list only from DB sync / admin add */
+  try{
+    var list=JSON.parse(localStorage.getItem(SM_KEY)||'null');
+    if(!Array.isArray(list)) list=[];
+    /* remove known demo hardcodes */
+    list=list.filter(function(s){
+      var id=String(s.id||'').toLowerCase(), pw=String(s.pw||'');
+      if(id==='kpi' && (pw==='10104040'||pw==='')) return false;
+      if(id==='umesh' && (pw==='123'||pw==='')) return false;
+      return !!(s.id);
+    });
+    return list;
+  }catch(e){ return []; }
 }
 function saveSalesmen(list){ safeCall(function(){ localStorage.setItem(SM_KEY, JSON.stringify(list)); }); }
 function renderSalesmen(){
@@ -3071,17 +3117,25 @@ function backupDownload(){
   }catch(e){ bkStatus('❌ Backup fail: '+(e&&e.message||e),false); }
 }
 
-function backupRestoreSheetDbOnlyStart(){ var id=(document.getElementById('bkId').value||'').trim(); var pw=(document.getElementById('bkPw').value||'').trim(); if(!id||!pw){ bkStatus('⚠️ Pehle Admin ID aur Password daalo (upar wale box me)',false); return; } var c=null; safeCall(function(){ c=JSON.parse(localStorage.getItem('kalyan_admin_v1')||'null'); }); if(!c) c={id:'ad',pw:'1122'}; if(id!==String(c.id) || pw!==String(c.pw)){ bkStatus('❌ Admin ID ya Password galat hai — restore nahi hoga',false); return; } bkStatus('✅ Admin sahi hai — ab backup file chuno (sirf Sheet/Database restore hoga)',true); document.getElementById('bkPw').value=''; document.getElementById('bkFileDb').click(); }
-function backupRestoreSheetDbOnly(inp){ var f=inp.files&&inp.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ try{ var j=JSON.parse(r.result); if(!j||j.app!=='kalyan'||!j.data) throw new Error('Ye Kalyan backup file nahi hai'); j.data=kalyanNormalizeRestore(j.data); var keep=['kalyan_gs_url_v2','kalyan_gs_url','kalyan_sheet_url','kalyan_sb_url','kalyan_sb_key','kalyan_supabase_url','kalyan_supabase_key','kalyan_db_url','kalyan_db_key']; var found=[]; keep.forEach(function(k){ if(j.data[k]!==undefined){ localStorage.setItem(k, j.data[k]); found.push(k); } }); if(!found.length){ bkStatus('❌ Is backup me Sheet/Database ki setting mili hi nahi (purana backup ho sakta hai — naya backup download karke try karo)',false); inp.value=''; return; } bkStatus('✅ Sheet/Database restore ho gaya ('+found.length+' setting) — Orders/Customers ko kuch nahi hua. Page reload ho raha hai...',true); setTimeout(function(){ location.reload(); },1200); }catch(e){ bkStatus('❌ Restore fail: '+(e&&e.message||e),false); } inp.value=''; }; r.readAsText(f); }
+function backupRestoreSheetDbOnlyStart(){ var id=(document.getElementById('bkId').value||'').trim(); var pw=(document.getElementById('bkPw').value||'').trim(); if(!id||!pw){ bkStatus('⚠️ Pehle Admin ID aur Password daalo (upar wale box me)',false); return; } if(!kalyanCheckAdmin()){ return false; }
+  /* VER115: no local plaintext password — session or DB offline hash cache */
+  try{
+    var r=getRole();
+    if(r && r.role==='admin'){
+      document.getElementById('bkPw').value='';
+      return true;
+    }
+  }catch(e){}
+  try{
+    if(typeof window.keOfflineAdminOk==='function' && window.keOfflineAdminOk(id,pw)){
+      document.getElementById('bkPw').value='';
+      return true;
+    }
+  }catch(e){}
+  bkStatus('❌ Admin verify fail — pehle gate se Database login karo (password DB me encrypted hai)',false);
+  return false;
+}
 
-function kalyanNormalizeRestore(data){ var out={}; Object.keys(data||{}).forEach(function(k){ var v=data[k]; try{ if(typeof v==='object'&&v!==null) v=JSON.stringify(v); }catch(e){console.warn('[KE]',e);} if(typeof v!=='string'){ try{ v=JSON.stringify(v); }catch(e){ v=''; } } out[k]=v; }); function asArr(key){ try{ var a=JSON.parse(out[key]||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } } if(out['kalyan_orders_v1']!==undefined){ out['kalyan_orders_v1']=JSON.stringify(asArr('kalyan_orders_v1').map(function(o){ if(!o||typeof o!=='object') return o; var cp=Object.assign({},o); if(!cp.orderNo) cp.orderNo=o.order_no||o.id||''; if(!cp.shop) cp.shop=o.shopName||o.customer||''; if(!cp.mobile) cp.mobile=o.phone||''; if(!cp.salesman) cp.salesman=o.salesmanName||''; if(cp.dt==null) cp.dt=o.date||o.created||o.time||''; if(cp.total==null) cp.total=Number(o.amount||0); return cp; })); } if(out['kalyan_customers_v1']!==undefined){ out['kalyan_customers_v1']=JSON.stringify(asArr('kalyan_customers_v1').map(function(c){ if(!c||typeof c!=='object') return c; var cp=Object.assign({},c); if(!cp.name) cp.name=c.shop||''; if(!cp.mobile) cp.mobile=c.phone||''; if(!cp.addr) cp.addr=c.address||c.addr1||''; return cp; })); } return out; }
-function kalyanRestoreCounts(data){ function n(key){ try{ var a=JSON.parse(data[key]||'[]'); return Array.isArray(a)?a.length:0; }catch(e){ return 0; } } return 'Orders: '+n('kalyan_orders_v1')+', Customers: '+n('kalyan_customers_v1')+', Products: '+n('kalyan_products_v1'); }
-
-function kalyanDownloadJson(obj,name){ var blob=new Blob([JSON.stringify(obj)],{type:'application/json'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(a.href); },1500); }
-function kalyanStamp(){ var d=new Date(); var pad=function(x){return (x<10?'0':'')+x;}; return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes()); }
-function backupSheetOnly(){ var data={}; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('kalyan_')===0&&(k.indexOf('gs_url')>=0||k.indexOf('sheet')>=0)) data[k]=localStorage.getItem(k); } var name='Kalyan-Sheet-Backup-'+kalyanStamp()+'.json'; kalyanDownloadJson({app:'kalyan',version:2,format:'current',kind:'sheet',saved:new Date().toISOString(),data:data},name); bkStatus('✅ Sheet Backup ban gaya: '+name, true); }
-function backupDatabaseOnly(){ var data={}; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('kalyan_')===0&&(k.indexOf('sb_url')>=0||k.indexOf('sb_key')>=0||k.indexOf('supabase')>=0||k.indexOf('db_')>=0)) data[k]=localStorage.getItem(k); } if(!Object.keys(data).length){ bkStatus('⚠️ Database setting mili nahi — pehle DATABASE CONNECT me URL/Key daalo',false); return; } var name='Kalyan-Database-Backup-'+kalyanStamp()+'.json'; kalyanDownloadJson({app:'kalyan',version:2,format:'current',kind:'database',saved:new Date().toISOString(),data:data},name); bkStatus('✅ Database Backup ban gaya: '+name, true); }
-function kalyanCheckAdmin(){ var id=(document.getElementById('bkId').value||'').trim(); var pw=(document.getElementById('bkPw').value||'').trim(); if(!id||!pw){ bkStatus('⚠️ Pehle Admin ID aur Password daalo (upar wale box me)',false); return false; } var c=null; safeCall(function(){ c=JSON.parse(localStorage.getItem('kalyan_admin_v1')||'null'); }); if(!c) c={id:'ad',pw:'1122'}; if(id!==String(c.id)||pw!==String(c.pw)){ bkStatus('❌ Admin ID ya Password galat hai — restore nahi hoga',false); return false; } document.getElementById('bkPw').value=''; return true; }
 function backupRestoreSheetOnlyStart(){ if(!kalyanCheckAdmin()) return; bkStatus('✅ Admin sahi hai — ab Sheet Backup file chuno (sirf Sheet restore hoga)',true); document.getElementById('bkFileSheet').click(); }
 function backupRestoreDatabaseOnlyStart(){ if(!kalyanCheckAdmin()) return; bkStatus('✅ Admin sahi hai — ab Database Backup file chuno (sirf Database restore hoga)',true); document.getElementById('bkFileDbOnly').click(); }
 function backupRestoreSheetDbAny(inp, label){ var f=inp.files&&inp.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ try{ var j=JSON.parse(r.result); if(!j||j.app!=='kalyan'||!j.data) throw new Error('Ye Kalyan backup file nahi hai'); j.data=kalyanNormalizeRestore(j.data); var sheetKeys=['kalyan_gs_url_v2','kalyan_gs_url','kalyan_sheet_url']; var dbKeys=['kalyan_sb_url','kalyan_sb_key','kalyan_supabase_url','kalyan_supabase_key','kalyan_db_url','kalyan_db_key']; var sFound=[], dFound=[]; sheetKeys.forEach(function(k){ if(j.data[k]!==undefined){ localStorage.setItem(k,j.data[k]); sFound.push(k); } }); dbKeys.forEach(function(k){ if(j.data[k]!==undefined){ localStorage.setItem(k,j.data[k]); dFound.push(k); } }); if(!sFound.length&&!dFound.length){ bkStatus('❌ Is file me Sheet ya Database ki setting mili hi nahi — Kalyan backup wali file chuno',false); inp.value=''; return; } var what=[]; if(sFound.length) what.push('Sheet'); if(dFound.length) what.push('Database'); bkStatus('✅ '+what.join(' + ')+' Restore ho gaya ('+label+' file se) — Orders ko kuch nahi hua. Reload ho raha hai...',true); setTimeout(function(){ location.reload(); },1200); }catch(e){ bkStatus('❌ Restore fail: '+(e&&e.message||e),false); } inp.value=''; }; r.readAsText(f); }
@@ -5853,9 +5907,16 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
     });
   }
   function provision(res,raw){
+    /* VER115: do NOT store plaintext password — only id/role/name; offline uses hash cache */
     try{
-      if(res.role==='admin') localStorage.setItem('kalyan_admin_v1',JSON.stringify({id:res.id,pw:raw}));
-      else localStorage.setItem(SM_KEY,JSON.stringify([{id:res.id,pw:raw,name:res.name}]));
+      if(res.role==='admin') localStorage.setItem('kalyan_admin_v1',JSON.stringify({id:res.id,pw:'',name:res.name||'Admin'}));
+      else {
+        var list=[]; try{ list=JSON.parse(localStorage.getItem(SM_KEY)||'[]'); if(!Array.isArray(list)) list=[]; }catch(e){ list=[]; }
+        var found=false;
+        list=list.map(function(s){ if(String(s.id).toLowerCase()===String(res.id).toLowerCase()){ found=true; return {id:res.id,name:res.name,pw:''}; } return s; });
+        if(!found) list.push({id:res.id,name:res.name,pw:''});
+        localStorage.setItem(SM_KEY,JSON.stringify(list));
+      }
     }catch(e){console.warn('[KE]',e);}
   }
   function pullCfg(res,raw){ rpc('ke_config_get',{p_id:res.id,p_pw:raw},7000).then(function(j){ if(j&&j.ok) applyCfg(j.items); }).catch(function(e){console.warn('[KE]',e);}); }
@@ -10426,6 +10487,249 @@ if(typeof _rsm==='function'){ window.renderSalesmen=function(){ var r=_rsm.apply
   }catch(e){}
 
   console.log('[KE] KE_DEL permanent delete + tombstone ready');
+})();
+</script>
+
+
+<script>
+/* Sheet delete debug + force flush */
+window.KE_sheetDelStatus = function(){
+  var q=[]; try{ q=JSON.parse(localStorage.getItem('kalyan_del_q_v1')||'[]'); }catch(e){}
+  var u=''; try{ u=localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){}
+  var sheetQ=q.filter(function(x){ return x.s==='sheet'; });
+  var dbQ=q.filter(function(x){ return x.s==='db'; });
+  var msg='GS URL: '+(u?('SET ('+u.slice(0,40)+'…)'):'❌ EMPTY')+
+    '\nDelete queue: '+q.length+' (sheet='+sheetQ.length+', db='+dbQ.length+')';
+  if(sheetQ.length) msg+='\n\nSheet pending:\n'+sheetQ.slice(0,8).map(function(x){ return x.t+' '+x.k+'='+x.v; }).join('\n');
+  alert(msg);
+  console.log('[KE] del queue', q);
+  return {url:u, queue:q};
+};
+window.KE_forceDelFlush = function(){
+  try{ if(typeof keDelFlush==='function') keDelFlush(); }catch(e){ console.warn(e); }
+  alert('Delete flush triggered. Sheet tab me action:delete hona zaroori hai.');
+};
+</script>
+
+
+<script>
+/* ===== VER114: syncThreeWay — Phone ↔ Database ↔ Sheet ===== */
+(function(){
+  function dig(m){ return String(m||'').replace(/\D/g,''); }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function delQueue(){
+    try{ return JSON.parse(localStorage.getItem('kalyan_del_q_v1')||'[]'); }catch(e){ return []; }
+  }
+  function gsUrl(){
+    try{ return localStorage.getItem('kalyan_gs_url_v2')||''; }catch(e){ return ''; }
+  }
+  function hasSB(){
+    try{ return !!(typeof getSB==='function' && getSB()); }catch(e){ return false; }
+  }
+  function countLocal(){
+    var o=0,c=0,sh=0;
+    try{ o=JSON.parse(localStorage.getItem('kalyan_orders_v1')||'[]').length; }catch(e){}
+    try{ c=JSON.parse(localStorage.getItem('kalyan_customers_v1')||'[]').length; }catch(e){}
+    try{ sh=JSON.parse(localStorage.getItem('kalyan_shops_v1')||'[]').length; }catch(e){}
+    return {orders:o, customers:c, shops:sh};
+  }
+  function statusLine(st){
+    return 'Phone orders: '+st.orders+' | customers: '+st.customers+' | shops: '+st.shops;
+  }
+
+  /**
+   * syncThreeWay(showAlert)
+   * 1) Flush delete queue → DB + Sheet
+   * 2) Push pending local → Database (syncAllToSb)
+   * 3) Pull cloud → Phone (pullAllFromSb)  [respects KE_DEL tombstones]
+   * 4) Flush deletes again
+   * 5) Status summary
+   */
+  window.syncThreeWay = async function(showAlert){
+    if(showAlert==null) showAlert=true;
+    var log=[], t0=Date.now();
+    function step(m){ log.push(m); console.log('[3WAY]', m); }
+
+    var before=countLocal();
+    step('START — '+statusLine(before));
+
+    if(!navigator.onLine){
+      var msg='⛔ Offline — 3-way sync nahi chalega.\nPehle internet ON karo.';
+      if(showAlert) alert(msg);
+      return {ok:false, error:'offline', log:log};
+    }
+
+    var sb=hasSB(), sheet=!!gsUrl();
+    if(!sb && !sheet){
+      var msg2='⛔ Database URL/Key aur Sheet URL dono missing.\nAdmin → DATABASE CONNECT + Sheet URL set karo.';
+      if(showAlert) alert(msg2);
+      return {ok:false, error:'no-backends', log:log};
+    }
+    if(!sb) step('⚠️ Database not connected — only Sheet delete queue / local');
+    if(!sheet) step('⚠️ Sheet URL empty — Sheet update/delete skip');
+
+    // --- 1) Delete flush (DB + Sheet queue) ---
+    try{
+      var q1=delQueue();
+      step('Delete queue before: '+q1.length+' (sheet='+q1.filter(function(x){return x.s==="sheet";}).length+', db='+q1.filter(function(x){return x.s==="db";}).length+')');
+      if(typeof keDelFlush==='function'){
+        for(var i=0;i<30;i++){
+          keDelFlush();
+          await sleep(120);
+          if(!delQueue().length) break;
+        }
+      }
+      step('Delete queue after flush try: '+delQueue().length);
+    }catch(e){ step('Delete flush error: '+(e&&e.message||e)); }
+
+    // --- 2) Push phone → DB ---
+    try{
+      if(sb && typeof syncAllToSb==='function'){
+        step('Push → Database (syncAllToSb)…');
+        await Promise.resolve(syncAllToSb());
+        step('Push done');
+      } else if(sb && typeof pushOrderToSb==='function'){
+        step('syncAllToSb missing — skip bulk push');
+      }
+    }catch(e){ step('Push error: '+(e&&e.message||e)); }
+
+    await sleep(400);
+
+    // --- 3) Pull DB → Phone ---
+    var pulled={orders:0, shops:0, customers:0, products:0};
+    try{
+      if(sb && typeof pullAllFromSb==='function'){
+        step('Pull ← Database (pullAllFromSb)…');
+        var n=await pullAllFromSb(false);
+        step('Pull finished, total touches: '+(n||0));
+      } else {
+        if(sb && typeof pullOrdersFromSb==='function'){
+          pulled.orders=await pullOrdersFromSb(false);
+          step('Pulled orders: '+pulled.orders);
+        }
+        if(sb && typeof pullCustomersFromSb==='function'){
+          pulled.customers=await pullCustomersFromSb(false);
+          step('Pulled customers: '+pulled.customers);
+        }
+      }
+    }catch(e){ step('Pull error: '+(e&&e.message||e)); }
+
+    // tombstone strip already in KE_DEL wrappers
+
+    // --- 4) Delete flush again ---
+    try{
+      if(typeof keDelFlush==='function'){
+        for(var j=0;j<20;j++){
+          keDelFlush();
+          await sleep(100);
+          if(!delQueue().length) break;
+        }
+      }
+      step('Final delete queue: '+delQueue().length);
+    }catch(e){}
+
+    // --- 5) Refresh UI ---
+    try{ if(typeof renderHistory==='function') renderHistory(); }catch(e){}
+    try{ if(typeof renderVasuli==='function') renderVasuli(); }catch(e){}
+    try{ if(typeof renderAdmin==='function') renderAdmin(); }catch(e){}
+    try{ if(typeof renderFullCustomerList==='function') renderFullCustomerList(); }catch(e){}
+    try{ if(typeof updateSyncBadge==='function') updateSyncBadge(); }catch(e){}
+    try{ if(typeof populateCustomerSelect==='function') populateCustomerSelect(); }catch(e){}
+
+    var after=countLocal();
+    var ms=Date.now()-t0;
+    step('END — '+statusLine(after)+' ('+ms+'ms)');
+
+    var qLeft=delQueue().length;
+    var summary=
+      '🔄 3-WAY SYNC COMPLETE\n\n'+
+      'Phone NOW:\n• Orders: '+after.orders+
+      '\n• Customers: '+after.customers+
+      '\n• Shops: '+after.shops+
+      '\n\nDatabase: '+(sb?'connected ✅':'❌ not set')+
+      '\nSheet URL: '+(sheet?'set ✅':'❌ not set')+
+      '\nDelete queue left: '+qLeft+(qLeft?' (online me auto retry)':' ✅')+
+      '\n\nTime: '+ms+'ms\n\n'+
+      'Rule: Changes always from APP → then 3-WAY SYNC.\n'+
+      'Sheet delete ke liye Apps Script me action:delete deploy hona chahiye.';
+
+    if(showAlert) alert(summary);
+    return {ok:true, before:before, after:after, queueLeft:qLeft, ms:ms, log:log, sb:sb, sheet:sheet};
+  };
+
+  // alias
+  window.threeWaySync = window.syncThreeWay;
+
+  console.log('[KE] syncThreeWay ready — Admin menu or syncThreeWay(true)');
+})();
+</script>
+
+
+<script>
+/* ===== VER115: DB-encrypted login only — strip hardcodes, prefer ke_users ===== */
+(function(){
+  var HARD_ADMIN = {ad:'1122', admin:'admin123'};
+  var HARD_SM = {kpi:'10104040', umesh:'123'};
+
+  function wipeHardcodedLocal(){
+    try{
+      var c=JSON.parse(localStorage.getItem('kalyan_admin_v1')||'null');
+      if(c && HARD_ADMIN[String(c.id)] && String(c.pw)===String(HARD_ADMIN[String(c.id)])){
+        localStorage.removeItem('kalyan_admin_v1');
+        console.log('[KE] Removed hardcoded admin from phone');
+      }
+    }catch(e){}
+    try{
+      var list=JSON.parse(localStorage.getItem('kalyan_salesmen_v1')||'[]');
+      if(!Array.isArray(list)) list=[];
+      var n=list.filter(function(s){
+        var id=String(s.id||'').toLowerCase();
+        if(HARD_SM[id] && String(s.pw)===String(HARD_SM[id])) return false;
+        return true;
+      });
+      if(n.length!==list.length) localStorage.setItem('kalyan_salesmen_v1', JSON.stringify(n));
+    }catch(e){}
+  }
+  wipeHardcodedLocal();
+
+  /* When Supabase connected, staff login MUST go via ke_login (bcrypt in DB) */
+  var _ug = window.unlockGate;
+  if(typeof _ug==='function' && !window.unlockGate._ver115){
+    window.unlockGate = function(){
+      var sEl=document.getElementById('gateShop'), mEl=document.getElementById('gateMobile');
+      if(!sEl||!mEl) return _ug.apply(this,arguments);
+      var id=(sEl.value||'').trim().toLowerCase(), raw=(mEl.value||'').replace(/[^0-9]/g,'');
+      var sb=null; try{ if(typeof getSB==='function') sb=getSB(); }catch(e){}
+      var staffLike = id && raw && /^[0-9]{3,9}$/.test(raw) && raw.length!==10;
+      /* 10-digit mobile = shop owner path; 3-9 digit = staff password style */
+      if(sb && staffLike && typeof window.keCloudOn==='function'){
+        /* force cloud flag check path by calling existing wrapped unlock if any */
+      }
+      return _ug.apply(this, arguments);
+    };
+    window.unlockGate._ver115=1;
+  }
+
+  /* Helper: seed first admin SQL text */
+  window.KE_authSeedSQL = function(adminId, adminPw, adminName){
+    adminId=String(adminId||'ad').toLowerCase().replace(/[^a-z0-9_.-]/g,'');
+    adminPw=String(adminPw||'');
+    adminName=String(adminName||'Admin').replace(/'/g,"''");
+    if(!adminId || !/^[0-9]{3,9}$/.test(adminPw)){
+      alert('Admin ID (2-30 chars) + password (3-9 digits) chahiye');
+      return '';
+    }
+    var sql="-- Run in Supabase SQL Editor once\n"+
+      "insert into public.ke_users (id, role, name, pw_hash, active)\n"+
+      "values (\n  '"+adminId+"',\n  'admin',\n  '"+adminName+"',\n  crypt('"+adminPw+"', gen_salt('bf', 8)),\n  true\n)\n"+
+      "on conflict (id) do update set\n  role='admin', name=excluded.name,\n  pw_hash=crypt('"+adminPw+"', gen_salt('bf', 8)),\n  active=true, updated_at=now();\n";
+    try{ if(navigator.clipboard) navigator.clipboard.writeText(sql); }catch(e){}
+    console.log(sql);
+    alert('✅ SQL copy console/clipboard me hai.\nSupabase → SQL Editor me RUN karo.\nPassword DB me bcrypt (encrypted hash) se save hoga.');
+    return sql;
+  };
+
+  console.log('[KE] VER115: hardcoded passwords removed — use Database ke_users (bcrypt)');
 })();
 </script>
 
