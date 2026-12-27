@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -1142,6 +1142,12 @@ function unlockGate(){
   // 2) SALESMAN: Shop Name box = Salesman ID, Mobile box = Salesman Password
   try{ var _list=getSalesmen(); var _f=_list.find(function(s){return String(s.id).toLowerCase()===shopId && String(s.pw)===raw;}); if(_f){ openSpecial(_f.name); return; } }catch(e){console.warn('[KE]',e);}
   // 3) SHOP OWNER: Shop Name + 10 digit Mobile -> Order Page
+  // Staff password (3-9 digits) is NOT a shop mobile — show correct error
+  if(raw.length>=3 && raw.length<=9){
+    document.getElementById('gateMobile').classList.add('err');
+    gateShowErr('⚠️ Admin/Salesman login fail — Database connect + ke_users check karo (ID/Password)');
+    return;
+  }
   var raw10=raw; if(raw10.length>10) raw10=raw10.slice(-10);
   var okMobile = raw10.length===10 && /^[6-9]/.test(raw10);
   if(!okMobile){document.getElementById('gateMobile').classList.add('err');gateShowErr('⚠️ Sahi 10 digit Mobile Number dalo');return;}
@@ -5923,9 +5929,8 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
   function updSession(raw){ try{ var s=JSON.parse(localStorage.getItem('kalyan_session_v1')||'null'); if(s){ s.c=raw; localStorage.setItem('kalyan_session_v1',JSON.stringify(s)); } }catch(e){console.warn('[KE]',e);} }
   var _ug=window.unlockGate, busy=false;
   function deny(why){
-    var m = (window.KE_APP==='shop') ? '⚠️ Sahi 10 digit Mobile Number dalo'
-          : (why==='neednet') ? '⚠️ Pehli baar login ke liye internet chahiye'
-          : '⚠️ ID ya Password galat hai';
+    var m = (why==='neednet') ? '⚠️ Pehli baar login ke liye internet chahiye'
+          : '⚠️ ID ya Password galat hai (Database)';
     try{ $('gateMobile').classList.add('err'); gateShowErr(m); }catch(e){console.warn('[KE]',e);}
   }
   function roleOk(role){ return !window.KE_APP || role===window.KE_APP; }
@@ -5933,18 +5938,54 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
     window.unlockGate=function(){
       var sEl=$('gateShop'), mEl=$('gateMobile'); if(!sEl||!mEl) return _ug.apply(this,arguments);
       var id=(sEl.value||'').trim(), raw=(mEl.value||'').replace(/[^0-9]/g,'');
-      if(!id||!raw||!isStaffPw(raw)) return _ug.apply(this,arguments);     /* shop owner / khaali: purana raasta */
+      /* Shop owner path only when 10-digit mobile */
+      if(!id||!raw||!isStaffPw(raw)) return _ug.apply(this,arguments);
       if(busy) return;
-      busy=true; var btn=document.querySelector('#gate .gateBtn'), bt=btn?btn.textContent:''; if(btn){ btn.disabled=true; btn.textContent='⏳ Check ho raha hai...'; }
-      function done(){ busy=false; if(btn){ btn.disabled=false; btn.textContent=bt; } }
+      busy=true; var btn=document.querySelector('#gate .gateBtn'), bt=btn?btn.textContent:''; if(btn){ btn.disabled=true; btn.textContent='⏳ Database login...'; }
+      function done(){ busy=false; if(btn){ btn.disabled=false; btn.textContent=bt||'OPEN ORDER PAGE ➜'; } }
+      function enterRole(res, rawPw){
+        try{
+          provision(res, rawPw);
+          pullCfg(res, rawPw);
+          document.getElementById('gate').classList.add('hidden');
+          document.body.classList.remove('gateLocked');
+          localStorage.setItem(typeof ROLE_KEY!=='undefined'?ROLE_KEY:'kalyan_role_v1', JSON.stringify({role:res.role,name:res.name||res.id}));
+          if(typeof logLoginEvent==='function') logLoginEvent(res.role, res.name||res.id, '');
+          if(typeof setTabs==='function') setTabs(res.role);
+          if(res.role==='admin'){ if(typeof showTab==='function') showTab('admin'); }
+          else { if(typeof openSpecial==='function') openSpecial(res.name||res.id); else if(typeof showTab==='function') showTab('order'); }
+          try{ setFlag(true); }catch(e){}
+        }catch(e){ console.warn('[KE]',e); gateShowErr('Login OK but UI open fail: '+e); }
+      }
+      /* Always try DB login for staff passwords (even if cloud flag not set yet) */
+      var sb=null; try{ sb=getSB(); }catch(e){}
+      if(!sb){
+        done();
+        gateShowErr('⚠️ Supabase connect nahi hai — Admin > DATABASE CONNECT');
+        try{ mEl.classList.add('err'); }catch(e){}
+        return;
+      }
       ensureMode().then(function(){
-        if(!cloudOn()){ done(); if(window.KE_APP && legacyClassify(id.toLowerCase(),raw)!==window.KE_APP){ deny('bad'); return; } return _ug.apply(window,[]); }
-        return verifyStaff(id,raw).then(function(res){
+        return verifyStaff(id, raw).then(function(res){
           done();
-          if(!res.ok || !roleOk(res.role)){ deny(res.msg); return; }
-          provision(res,raw); pullCfg(res,raw); _ug.apply(window,[]);
+          if(!res.ok){
+            if(res.msg==='neednet') gateShowErr('⚠️ Internet / DB login fail — pehli baar online try karo');
+            else gateShowErr('⚠️ ID ya Password galat (Database ke_users)');
+            try{ mEl.classList.add('err'); }catch(e){}
+            return;
+          }
+          if(!roleOk(res.role)){
+            gateShowErr('⚠️ Ye ID is app mode ke liye nahi: '+res.role);
+            return;
+          }
+          enterRole(res, raw);
         });
-      }).catch(function(){ done(); deny('bad'); });
+      }).catch(function(err){
+        done();
+        console.warn('[KE] login', err);
+        gateShowErr('⚠️ Login error — Database URL/Key + ke_login function check karo');
+        try{ mEl.classList.add('err'); }catch(e){}
+      });
     };
   }
 
@@ -10730,6 +10771,87 @@ window.KE_forceDelFlush = function(){
   };
 
   console.log('[KE] VER115: hardcoded passwords removed — use Database ke_users (bcrypt)');
+})();
+</script>
+
+
+<script>
+/* VER115b: force admin/salesman login via Supabase ke_login */
+(function(){
+  function staffPw(raw){ return /^[0-9]{3,9}$/.test(String(raw||'')); }
+  var prev = window.unlockGate;
+  if(typeof prev!=='function') return;
+  window.unlockGate = function(){
+    var sEl=document.getElementById('gateShop');
+    var mEl=document.getElementById('gateMobile');
+    if(!sEl||!mEl) return prev.apply(this,arguments);
+    var id=(sEl.value||'').trim();
+    var raw=(mEl.value||'').replace(/[^0-9]/g,'');
+    if(!id || !staffPw(raw)) return prev.apply(this,arguments);
+
+    /* Staff path: never treat as shop mobile */
+    var sb=null;
+    try{ if(typeof getSB==='function') sb=getSB(); }catch(e){}
+    if(!sb){
+      try{ mEl.classList.add('err'); gateShowErr('⚠️ Database connect nahi — SETTING → DATABASE CONNECT (URL + Key)'); }catch(e){}
+      return;
+    }
+    var btn=document.querySelector('#gate .gateBtn');
+    var old=btn?btn.textContent:'';
+    if(btn){ btn.disabled=true; btn.textContent='⏳ DB login...'; }
+    function done(){ if(btn){ btn.disabled=false; btn.textContent=old||'OPEN ORDER PAGE ➜'; } }
+
+    var url=sb.url.replace(/\/$/,'')+'/rest/v1/rpc/ke_login';
+    fetch(url,{
+      method:'POST',
+      headers:{
+        'apikey': sb.key,
+        'Authorization': 'Bearer '+sb.key,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
+      },
+      body: JSON.stringify({ p_id: id.toLowerCase(), p_pw: raw })
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+    .then(function(res){
+      done();
+      var j=res.j;
+      if(Array.isArray(j)) j=j[0];
+      if(!j || !j.ok){
+        try{ mEl.classList.add('err'); gateShowErr('⚠️ ID/Password galat — ke_users me check karo (id=ad, pw=48291)'); }catch(e){}
+        return;
+      }
+      try{
+        localStorage.setItem('kalyan_auth_cloud_v1','1');
+        localStorage.setItem('kalyan_admin_v1', JSON.stringify({id:j.id, pw:'', name:j.name||'Admin'}));
+        localStorage.setItem((typeof ROLE_KEY!=='undefined'?ROLE_KEY:'kalyan_role_v1'), JSON.stringify({role:j.role, name:j.name||j.id}));
+        /* offline cache */
+        try{
+          if(typeof window.keSha256==='function'){ /* optional */ }
+          var CACHE='kalyan_users_cache_v1';
+          var c={}; try{ c=JSON.parse(localStorage.getItem(CACHE)||'{}'); }catch(e){ c={}; }
+          var salt=Math.random().toString(16).slice(2);
+          /* simple cache without sha if missing */
+          c[j.id]={id:j.id,name:j.name,role:j.role,salt:salt,h:'',t:Date.now()};
+          localStorage.setItem(CACHE, JSON.stringify(c));
+        }catch(e){}
+        document.getElementById('gate').classList.add('hidden');
+        document.body.classList.remove('gateLocked');
+        if(typeof setTabs==='function') setTabs(j.role);
+        if(j.role==='admin'){ if(typeof showTab==='function') showTab('admin'); }
+        else if(typeof openSpecial==='function') openSpecial(j.name||j.id);
+        else if(typeof showTab==='function') showTab('order');
+        if(typeof logLoginEvent==='function') logLoginEvent(j.role, j.name||j.id, '');
+      }catch(e){
+        console.warn(e);
+        gateShowErr('Login OK, UI error: '+e);
+      }
+    }).catch(function(err){
+      done();
+      console.warn('[KE] ke_login', err);
+      try{ mEl.classList.add('err'); gateShowErr('⚠️ Network/DB error — URL, Key, ke_login grant check karo'); }catch(e){}
+    });
+  };
+  console.log('[KE] VER115b staff login → ke_login RPC');
 })();
 </script>
 
