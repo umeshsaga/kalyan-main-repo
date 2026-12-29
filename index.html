@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER115d: No credential hints on login errors. | KE_x5f_VER115c: Session admin pw for cloud users RPC. | KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER118: WA send no re-login. | KE_x5f_VER117: Accidental close screen restore. | KE_x5f_VER116: Admin menu reorder. | KE_x5f_VER115d: No credential hints on login errors. | KE_x5f_VER115c: Session admin pw for cloud users RPC. | KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -322,32 +322,29 @@ body.gateLocked .cat-chips, body.gateLocked #catDetail{display:none!important}
 <button class="sheetBtn" onclick="toggleAdminMenu(event)" style="width:100%">☰ MENU ▾</button>
 <div class="dropMenu" id="adminMenuPanel">
 <button class="dropItem" onclick="closeAdminMenu();openMenuPage('new')" style="background:#E8F5E9;font-weight:900">✨ NEW</button>
-<button class="dropItem" onclick="closeAdminMenu();KE70.openView()" style="background:#F3E5F5;font-weight:900">🗂️ CUSTOMER VIEW</button>
-<button class="dropItem" onclick="closeAdminMenu();KE69.openPage()" style="background:#E3F2FD;font-weight:900">🔁 DB ⇄ SHEET SYNC</button>
-<button class="dropItem" onclick="toggleSettingSubmenu(event)">⚙️ SETTING ▾</button>
+<button class="dropItem" onclick="closeAdminMenu();openMenuPage('modifydelete')" style="background:#FFF3E0;font-weight:900">✏️🗑️ MODIFY / DELETE</button>
+<button class="dropItem" onclick="closeAdminMenu();showTab('stock')">📦 STOCK</button>
+<button class="dropItem" onclick="closeAdminMenu();showTab('report')">📊 REPORT</button>
+<button class="dropItem" onclick="closeAdminMenu();showTab('delivery')">🚚 DELIVERY BOARD</button>
+<button class="dropItem" onclick="closeAdminMenu();openMenuPage('sync')">🔄 SYNC</button>
+<button class="dropItem" onclick="closeAdminMenu();KE104.openApprove()" style="background:#E3F2FD;font-weight:900">✅ APPROVE (Payment / Replacement)</button>
+<button class="dropItem" onclick="closeAdminMenu();KE104.openReplaceReq()" style="background:#FCE4EC;font-weight:900">🔄 REPLACEMENT REQUEST</button>
+<button class="dropItem" onclick="toggleSettingSubmenu(event)">⚙️ SETTINGS ▾</button>
 <div id="settingSubmenu" style="display:none;background:#F2F4F2;border-radius:10px;padding:6px;margin:4px 0">
+<button class="dropItem" style="background:#F3E5F5;font-weight:900" onclick="closeAdminMenu();closeSettingSubmenu();KE70.openView()">🗂️ CUSTOMER VIEW</button>
+<button class="dropItem" style="background:#E3F2FD;font-weight:900" onclick="closeAdminMenu();closeSettingSubmenu();KE69.openPage()">🔁 DB ⇄ SHEET SYNC</button>
+<button class="dropItem" style="background:#6A1B9A;color:#fff;font-weight:900" onclick="closeAdminMenu();closeSettingSubmenu();openCloudUsers()">☁️ USERS &amp; KEYS</button>
+<button class="dropItem" style="background:#5D4037;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openTravelReport()">🚚 TRAVEL REPORT</button>
+<div style="border-top:2px dashed #aaa;margin:6px 0"></div>
 <button class="dropItem" style="background:#1A8A3A;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openSheet()">📋 SHEET CONNECT</button>
 <button class="dropItem" style="background:#1565C0;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openDb()">☁️ DATABASE CONNECT</button>
 <button class="dropItem" style="background:#25D366;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();KEWA.openConfig()">💬 WHATSAPP API</button>
 <button class="dropItem" style="background:#6A1B9A;color:#fff;font-weight:900" onclick="closeAdminMenu();closeSettingSubmenu();syncThreeWay(true)">🔄 3-WAY SYNC (Phone+DB+Sheet)</button>
-<button class="dropItem" onclick="closeSettingSubmenu()">✕ Close</button>
 <div style="border-top:2px dashed #aaa;margin:6px 0"></div>
 <button class="dropItem" style="background:#2E7D32;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();backupDownload()">📥 BACKUP DOWNLOAD</button>
 <button class="dropItem" style="background:#FF7A00;color:#fff" onclick="closeAdminMenu();closeSettingSubmenu();openMenuPage('backup')">📤 BACKUP RESTORE</button>
+<button class="dropItem" onclick="closeSettingSubmenu()">✕ Close settings</button>
 </div>
-<button class="dropItem" onclick="closeAdminMenu();openMenuPage('modifydelete')" style="background:#FFF3E0;font-weight:900">✏️🗑️ MODIFY / DELETE</button>
-<button class="dropItem" onclick="closeAdminMenu();KE104.openApprove()" style="background:#E3F2FD;font-weight:900">✅ APPROVE (Payment / Replacement)</button>
-<button class="dropItem" onclick="closeAdminMenu();KE104.openReplaceReq()" style="background:#FCE4EC;font-weight:900">🔄 REPLACEMENT REQUEST</button>
-
-<button class="dropItem" onclick="closeAdminMenu();showTab('stock')">📦 STOCK</button>
-<button class="dropItem" onclick="closeAdminMenu();showTab('report')">📊 REPORT</button>
-
-<button class="dropItem" onclick="closeAdminMenu();showTab('delivery')">🚚 DELIVERY BOARD</button>
-
-<button class="dropItem" onclick="closeAdminMenu();openMenuPage('sync')">🔄 SYNC</button>
-
-<button class="dropItem" onclick="closeAdminMenu();openTravelReport()">🚚 TRAVEL REPORT</button>
-<button class="dropItem" onclick="closeAdminMenu();openCloudUsers()">☁️ USERS &amp; KEYS</button>
 <button class="dropItem" onclick="closeAdminMenu();openChangePassword()">🔑 CHANGE PASSWORD</button>
 <button class="dropItem close" onclick="closeAdminMenu()">✖ Close</button> </div></div>
 <div id="shopNavBar" style="display:none;padding:8px 12px">
@@ -1120,7 +1117,25 @@ function sendOrderFromPreview(){
   var m=document.getElementById('msgPreviewModal'); if(m) m.style.display='none';
   KE._pendingOrder=null; KE._ordering=false;
   afterOrderDone(p.shop,p.mobile,pv.orderNo,p.salesman); /* quantities clear + gate clear + banner */
-  window.location.href=pv.waUrl;
+  /* VER118: WhatsApp naya tab/app me kholo — PWA unload mat karo (warna dubara login) */
+  try{
+    var _wa=pv.waUrl||'';
+    if(_wa){
+      if(typeof openExternalUrl==='function') openExternalUrl(_wa);
+      else {
+        var _w=window.open(_wa,'_blank');
+        if(!_w){
+          /* popup blocked — soft open without killing SPA if possible */
+          var a=document.createElement('a');
+          a.href=_wa; a.target='_blank'; a.rel='noopener';
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+      }
+    }
+  }catch(e){
+    console.warn('[KE] WA open', e);
+    try{ window.open(pv.waUrl,'_blank'); }catch(e2){}
+  }
 }
 
 </script>
@@ -2051,8 +2066,16 @@ function addPartPayment(orderNo){ openPayModal(orderNo,'part'); }
 function markPaid(orderNo){ openPayModal(orderNo,'full'); }
 // // Pehli screen = Shop Gate (screenshot jaisi) — Admin Dashboard auto-open nahi hoga
 (function(){
-  safeCall(function(){ localStorage.removeItem(ROLE_KEY); });
-  try{ document.getElementById('gate').classList.remove('hidden'); document.body.classList.add('gateLocked'); }catch(e){console.warn('[KE]',e);}
+  /* VER117: accidental close restore — ROLE mat mitao agar session bachi hai */
+  var _hasSess=false;
+  try{ var _ss=JSON.parse(localStorage.getItem('kalyan_session_v1')||'null'); _hasSess=!!(_ss&&_ss.a&&_ss.c); }catch(e){}
+  if(!_hasSess){
+    safeCall(function(){ localStorage.removeItem(ROLE_KEY); });
+    try{ document.getElementById('gate').classList.remove('hidden'); document.body.classList.add('gateLocked'); }catch(e){console.warn('[KE]',e);}
+  } else {
+    /* session hai — gate dikhao, resume() unlock karega; ROLE abhi keep for faster UI */
+    try{ document.getElementById('gate').classList.remove('hidden'); document.body.classList.add('gateLocked'); }catch(e){console.warn('[KE]',e);}
+  }
 })();
 </script>
 
@@ -6760,7 +6783,7 @@ grant execute on function public.ke_config_delete(text, text, text) to anon, aut
       return added+updated;
     }catch(e){ if(showMsg)alert("❌ Cloud error: "+(e&&e.message||e)); return 0; }
   };
-  window.openExternalUrl = function(url){ if(!url)return; if(window.Capacitor){var a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";document.body.appendChild(a);a.click();setTimeout(function(){try{a.remove();}catch(e){console.warn('[KE]',e);}},200);}else{window.location.href=url;} };
+  window.openExternalUrl = function(url){ if(!url)return; if(window.Capacitor){var a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";document.body.appendChild(a);a.click();setTimeout(function(){try{a.remove();}catch(e){console.warn('[KE]',e);}},200);}else{ try{ var w=window.open(url,'_blank'); if(!w){ var a=document.createElement('a'); a.href=url; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); } }catch(e){ console.warn(e); } } };
 })();
 </script>
 
@@ -10877,6 +10900,168 @@ window.KE_forceDelFlush = function(){
     });
   };
   console.log('[KE] VER115b staff login → ke_login RPC');
+})();
+</script>
+
+
+<script>
+/* ===== VER117: Accidental close → screen restore (tab + login + cart) ===== */
+(function(){
+  var UIKEY='kalyan_ui_state_v1';
+  var SKEY='kalyan_session_v1';
+  var ROLEK=(typeof ROLE_KEY!=='undefined'?ROLE_KEY:'kalyan_role_v1');
+
+  function saveUI(){
+    try{
+      if(!localStorage.getItem(ROLEK)) return;
+      var tab='order';
+      try{
+        if(typeof KE!=='undefined' && KE._tab) tab=KE._tab;
+        else {
+          var active=document.querySelector('.tab.active, .navBtn.active, [data-tab].active');
+          if(active) tab=active.getAttribute('data-tab')||active.dataset.tab||tab;
+        }
+      }catch(e){}
+      /* detect visible main pages */
+      var page='';
+      ['adminPage','reportPage','stockPage','deliveryPage','historyPage','vasuliPage','modifyDeletePage'].forEach(function(id){
+        var el=document.getElementById(id);
+        if(el && el.style.display && el.style.display!=='none') page=id;
+      });
+      var st={t:Date.now(), tab:tab, page:page};
+      localStorage.setItem(UIKEY, JSON.stringify(st));
+    }catch(e){}
+  }
+
+  function restoreUI(){
+    try{
+      var st=JSON.parse(localStorage.getItem(UIKEY)||'null');
+      if(!st || !st.tab) return;
+      if(Date.now()-(st.t||0) > 24*3600*1000) return; /* 24h */
+      setTimeout(function(){
+        try{
+          if(typeof showTab==='function') showTab(st.tab);
+          if(st.page==='modifyDeletePage' && typeof openMenuPage==='function') openMenuPage('modifydelete');
+          if(st.page==='adminPage' && st.tab==='admin' && typeof showTab==='function') showTab('admin');
+          var el=document.getElementById('keToast');
+          if(el){ el.textContent='🔄 Screen restore ho gaya'; el.style.display='block'; setTimeout(function(){ el.style.display='none'; },3500); }
+        }catch(e){ console.warn('[KE] restoreUI', e); }
+      }, 600);
+    }catch(e){}
+  }
+
+  /* save often */
+  setInterval(saveUI, 2500);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='hidden') saveUI();
+    if(document.visibilityState==='visible'){
+      /* background se wapas — ensure still logged in */
+      try{
+        var r=JSON.parse(localStorage.getItem(ROLEK)||'null');
+        var g=document.getElementById('gate');
+        if(r && r.role && g && !g.classList.contains('hidden')){
+          /* role hai lekin gate dikh raha — soft unlock UI */
+        }
+      }catch(e){}
+    }
+  });
+  window.addEventListener('pagehide', saveUI);
+
+  /* after showTab, remember */
+  var _st=window.showTab;
+  if(typeof _st==='function' && !_st._uiSave){
+    window.showTab=function(t){
+      var r=_st.apply(this, arguments);
+      try{ if(typeof KE!=='undefined') KE._tab=t; }catch(e){}
+      setTimeout(saveUI, 50);
+      return r;
+    };
+    window.showTab._uiSave=1;
+  }
+
+  /* hook resume success: restore UI after cart */
+  var tries=0;
+  var iv=setInterval(function(){
+    tries++;
+    try{
+      var g=document.getElementById('gate');
+      var role=localStorage.getItem(ROLEK);
+      if(role && g && g.classList.contains('hidden')){
+        restoreUI();
+        clearInterval(iv);
+      }
+    }catch(e){}
+    if(tries>40) clearInterval(iv);
+  }, 500);
+
+  /* Ensure session saved after DB staff login (VER115b) */
+  var _ug=window.unlockGate;
+  if(typeof _ug==='function' && !_ug._sess117){
+    window.unlockGate=function(){
+      var a='', c='';
+      try{
+        a=(document.getElementById('gateShop').value||'').trim();
+        c=(document.getElementById('gateMobile').value||'').replace(/[^0-9]/g,'');
+      }catch(e){}
+      var r=_ug.apply(this, arguments);
+      /* poll until gate hidden then save session */
+      var n=0, t=setInterval(function(){
+        n++;
+        try{
+          var g=document.getElementById('gate');
+          if(g && g.classList.contains('hidden') && localStorage.getItem(ROLEK)){
+            localStorage.setItem(SKEY, JSON.stringify({a:a,c:c,t:Date.now()}));
+            saveUI();
+            clearInterval(t);
+          }
+        }catch(e){ clearInterval(t); }
+        if(n>40) clearInterval(t);
+      }, 300);
+      return r;
+    };
+    window.unlockGate._sess117=1;
+  }
+
+  console.log('[KE] VER117 accidental-close screen restore ready');
+})();
+</script>
+
+
+<script>
+/* VER118: WhatsApp open should not force re-login */
+(function(){
+  /* Save session right before any wa.me navigation */
+  function keepAliveBeforeWA(){
+    try{
+      var role=localStorage.getItem(typeof ROLE_KEY!=='undefined'?ROLE_KEY:'kalyan_role_v1');
+      if(!role) return;
+      var a='',c='';
+      try{
+        a=(document.getElementById('gateShop')&&document.getElementById('gateShop').value)||'';
+        c=(document.getElementById('gateMobile')&&document.getElementById('gateMobile').value)||'';
+      }catch(e){}
+      if(!a||!c){
+        try{
+          var sess=JSON.parse(localStorage.getItem('kalyan_session_v1')||'null');
+          if(sess){ a=sess.a||a; c=sess.c||c; }
+        }catch(e){}
+      }
+      if(a&&c) localStorage.setItem('kalyan_session_v1', JSON.stringify({a:a,c:c,t:Date.now()}));
+      try{ localStorage.setItem('kalyan_ui_state_v1', JSON.stringify({t:Date.now(), tab:'order', page:''})); }catch(e){}
+    }catch(e){}
+  }
+  /* Intercept location.assign to wa.me */
+  try{
+    var _assign=window.location.assign.bind(window.location);
+    window.location.assign=function(url){
+      if(String(url||'').indexOf('wa.me')>=0 || String(url||'').indexOf('whatsapp')>=0){
+        keepAliveBeforeWA();
+        try{ window.open(url,'_blank'); return; }catch(e){}
+      }
+      return _assign(url);
+    };
+  }catch(e){}
+  console.log('[KE] VER118 WA open keeps login');
 })();
 </script>
 
