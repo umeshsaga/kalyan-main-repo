@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KE_x5f_VER118: WA send no re-login. | KE_x5f_VER117: Accidental close screen restore. | KE_x5f_VER116: Admin menu reorder. | KE_x5f_VER115d: No credential hints on login errors. | KE_x5f_VER115c: Session admin pw for cloud users RPC. | KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
+<!-- KE_x5f_VER119: Shop qty no lock spam. | KE_x5f_VER118: WA send no re-login. | KE_x5f_VER117: Accidental close screen restore. | KE_x5f_VER116: Admin menu reorder. | KE_x5f_VER115d: No credential hints on login errors. | KE_x5f_VER115c: Session admin pw for cloud users RPC. | KE_x5f_VER115b: Staff login via ke_login RPC. | KE_x5f_VER115: No hardcoded login — DB ke_users bcrypt. | KE_x5f_VER114: syncThreeWay Phone+DB+Sheet. | KE_x5f_VER113: Sheet delete explain + GS script + flush debug. | KE_x5f_VER112: Permanent delete tombstones (order+customer phone/sheet/db). | KE_x5f_VER111: Product card stock UI (IN/LOW/OUT + live warn). | KE_x5f_VER110: Full pack — Approve+WA API+Templates+Page stack+Custom report+Notify. | KE_x5f_VER102: Modify Product aur Shop Naam page phone par screen se bahar nahi nikalte (layout fix). | KE_x5f_VER101: Product ka naam + photo URL edit (DB/Sheet me rename); naya Shop Naam Modify page (orders me bhi). | KE_x5f_VER100: HISAB (purchase/kharcha/salary) ab database + Sheet se juda; app SCHEMA me 3 naye tables; SYNC par HISAB wapas aata hai. | KE_x5f_VER99: delete queue ab bade bulk delete (500+ orders) me kuch nahi khoti; database delete 50-50 ki batch me. | KE_x5f_VER98: aapka naya build (HISAB/KE96 module) + VER94 delete-queue + VER95 SYNC sachchai/page status + VER96 test-customer purge -->
 <!-- Kalyan Enterprises - Order | Single File -->
 
 <html lang="en">
@@ -4663,14 +4663,26 @@ document.addEventListener('click', function(e){
   try{
     var r=null; try{ r=JSON.parse(localStorage.getItem(ROLE_KEY)||'null'); }catch(err){console.warn('[KE]',err);}
     if(!r || r.role!=='shop') return;
-    var el=(e.target&&e.target.closest)?e.target.closest('button, a, [onclick]'):null;
+    var t=e.target;
+    /* VER119: Qty +/- and number inputs — never alert */
+    if(t && t.closest){
+      if(t.closest('.minus, .plus, .btnrow')) return;
+      if(t.matches && t.matches('input.unit, input.case, input.num, input.schemeInp')) return;
+      if(t.closest('input.unit, input.case, input.num')) return;
+      if(t.matches && t.matches('input, select, textarea, label')) return;
+    }
+    var el=(t&&t.closest)?t.closest('button, a, [onclick]'):null;
     if(!el) return;
     var oc=el.getAttribute('onclick')||'';
-    if(!oc) return; /* onclick hi nahi hai to kuch hoga hi nahi */
-    var allowed=/^(shopNav|openPhotoZoom|pzStep|pzReset|order\(\)|chg\(|qtyTyped|goBack|close|backFrom|toggle|filterCat|applySearchFilter|handleEsc|doLogout|toggleDesktopView|toggleFullscreen|unlockGate|showTab\('order'\)|confirmOrder|sendOrder|placeOrder|submitOrder|afterOrderDone|closePayScreen|resetPayScreen|onPayTypeChange|updatePayInfo|escBill|cancelOrderSummary|removeSummaryRow|cancelModifyOrder)/; 
+    if(!oc) return;
+    var allowed=/^(shopNav|openPhotoZoom|pzStep|pzReset|order\(|chg\(|qtyTyped|setQty|this\.select|goBack|close|backFrom|toggle|filterCat|applySearchFilter|handleEsc|doLogout|toggleDesktopView|toggleFullscreen|unlockGate|showTab\('order'\)|confirmOrder|sendOrder|sendOrderFromPreview|placeOrder|submitOrder|afterOrderDone|closePayScreen|resetPayScreen|onPayTypeChange|updatePayInfo|escBill|cancelOrderSummary|removeSummaryRow|cancelModifyOrder)/;
     if(allowed.test(oc)) return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    alert('🔒 Shop Owner page LOCKED hai.\n\nSirf order kar sakte ho - koi change nahi hoga.');
+    var now=Date.now();
+    if(!window.__keShopLockAlertAt || now-window.__keShopLockAlertAt>8000){
+      window.__keShopLockAlertAt=now;
+      alert('🔒 Shop Owner page LOCKED hai.\n\nSirf order kar sakte ho - koi change nahi hoga.');
+    }
   }catch(err){console.warn('[KE]',err);}
 }, true);
 /* Rate / Scheme wale input haath se bhi na badal payen - Shop Owner ke liye hamesha block */
